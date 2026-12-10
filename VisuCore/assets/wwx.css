@@ -1,0 +1,1606 @@
+/**
+ * wwx.css
+ *
+ * Injection stylesheet for the new TileVisu.
+ * Global rules: body margin and a slim scrollbar (Chrome) apply to every tile
+ * that loads wwx.js; all components use the prefix 'wwx-'.
+ * Background: Use the same HTML & CSS (~HTMLBox) in WebFront and TileVisu!
+ * https://github.com/wilkware/WwxTileVisu
+ *
+ * @package       WwxTileView - (W)ilk(w)are E(x)tension for Tile Visu
+ * @author        Heiko Wilknitz <heiko@wilkware.de>
+ * @copyright     2026 Heiko Wilknitz
+ * @link          https://wilkware.de
+ * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
+ * @version       1.14.20261210
+ * 
+ */
+
+/* palette colors, overridable per tile, e.g. <style>:root { --wwx-red: #e53935; }</style> (since v1.7) */
+:root {
+    --wwx-green: rgb(88, 169, 6);
+    --wwx-blue: rgb(17, 160, 243);
+    --wwx-yellow: rgb(255, 193, 7);
+    --wwx-orange: rgb(255, 152, 0);
+    --wwx-red: rgb(243, 90, 44);
+    --wwx-violet: rgb(134, 25, 230);
+    --wwx-gray: rgb(153, 154, 156);
+}
+
+/**
+ * Role colors (since v1.12): what a color means, mapped to a palette color by default.
+ * Change the meaning, not the palette: <style>:root { --wwx-event: #1abc9c; }</style>
+ * Classes is-all, is-error, is-event, is-warning, is-info, is-ok, is-neutral on badges,
+ * buttons and timeline bars use the role; the color classes (red, green ...) stay as they are.
+ * The error state of refresh button, badge, button and start button uses --wwx-error as well.
+ */
+:root {
+    --wwx-all: var(--wwx-violet);
+    --wwx-error: var(--wwx-red);
+    --wwx-event: var(--wwx-orange);
+    --wwx-warning: var(--wwx-yellow);
+    --wwx-info: var(--wwx-blue);
+    --wwx-ok: var(--wwx-green);
+    --wwx-neutral: var(--wwx-gray);
+}
+
+/**
+ * Body margin (since v1.12): 0 by default, as the visu sets the margins of an HTML box outside the iframe.
+ * A module tile sets its margins via --wwx-body-margin, e.g.
+ * :root { --wwx-body-margin: var(--margin-top) var(--margin-side) var(--margin-bottom); }
+ */
+body {
+    margin: var(--wwx-body-margin, 0);
+}
+
+/* app-like scrollbar only for google chrome (pc) */
+@supports (-webkit-appearance:none) and (not (overflow:-webkit-marquee))
+    and (not (-ms-ime-align:auto)) and (not (-moz-appearance:none)) {
+    ::-webkit-scrollbar {
+        height: 4px;
+        width: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+        border-radius: 4px;
+        background: transparent;
+        border: solid 3px transparent;
+    }
+    /* Handle */
+    ::-webkit-scrollbar-thumb {
+        border-radius: 4px;
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: gray;
+    }
+
+    /* Corner */
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+}
+
+/* Table styles */
+table.wwx {
+    border-collapse: collapse;
+    width: 100%;
+/*    font-size: 14px; */
+}
+
+.wwx th,
+.wwx td {
+    vertical-align: middle;
+    text-align: left;
+    padding: 4px;
+}
+
+.wwx td {
+    opacity: 75%;
+    /* color: color-mix(in srgb, var(--content-color) 80%, transparent); */
+}    
+
+/*
+.wwx tr {
+    border-bottom: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+*/
+.wwx tr:nth-child(even) {
+    background-color: color-mix(in srgb, var(--content-color) 5%, transparent);
+}
+
+.wwx tr:nth-child(even) td:first-child {
+    border-radius: 4px 0 0 4px;
+}
+.wwx tr:nth-child(even) td:last-child {
+    border-radius: 0 4px 4px 0;
+}
+
+.wwx thead {
+    font-weight: bold;
+ /*   color: rgb(255, 255, 255); */
+    position: sticky;
+    top: 0;
+    z-index: 1; /* above positioned content in the rows, e.g. wwx-range */
+}
+
+.wwx thead tr {
+    border-bottom: 0px; 
+}
+
+.wwx thead th:first-child {
+    border-radius: 4px 0 0 4px;
+}
+
+.wwx thead th:last-child {
+    border-radius: 0 4px 4px 0;
+}
+
+.wwx thead.olive {
+    background-color: rgb(160, 160, 0);
+}
+
+.wwx thead.blue {
+    background-color: var(--wwx-blue);
+}
+
+.wwx thead.orange {
+    background-color: var(--wwx-orange);
+}
+
+.wwx thead.light {
+    background-color: rgb(0, 205, 171);
+}
+
+.wwx thead.dark {
+    background-color: rgb(36, 98, 91);
+}
+
+.wwx thead.theme {
+    background-color: var(--accent-color);
+}
+
+.wwx thead.lines {
+    color: var(--content-color);
+    background-color: var(--card-color);
+}
+.wwx thead.lines th:after,
+.wwx thead.lines th:before {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 100%;
+}
+.wwx thead.lines th:before {
+    top: -1px;
+    border-top:
+    2px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+.wwx thead.lines th:after {
+    bottom: -1px;
+    border-bottom:
+    1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+.tc1  tr>:nth-child(1), .wwx-tc1 tr>:nth-child(1),
+.tc2  tr>:nth-child(2), .wwx-tc2 tr>:nth-child(2),
+.tc3  tr>:nth-child(3), .wwx-tc3 tr>:nth-child(3),
+.tc4  tr>:nth-child(4), .wwx-tc4 tr>:nth-child(4),
+.tc5  tr>:nth-child(5), .wwx-tc5 tr>:nth-child(5),
+.tc6  tr>:nth-child(6), .wwx-tc6 tr>:nth-child(6),
+.tc7  tr>:nth-child(7), .wwx-tc7 tr>:nth-child(7),
+.tc8  tr>:nth-child(8), .wwx-tc8 tr>:nth-child(8),
+.tc9  tr>:nth-child(9), .wwx-tc9 tr>:nth-child(9),
+.tc10 tr>:nth-child(10), .wwx-tc10 tr>:nth-child(10) {
+    text-align: center;
+}
+
+.tr1  tr>:nth-child(1), .wwx-tr1 tr>:nth-child(1),
+.tr2  tr>:nth-child(2), .wwx-tr2 tr>:nth-child(2),
+.tr3  tr>:nth-child(3), .wwx-tr3 tr>:nth-child(3),
+.tr4  tr>:nth-child(4), .wwx-tr4 tr>:nth-child(4),
+.tr5  tr>:nth-child(5), .wwx-tr5 tr>:nth-child(5),
+.tr6  tr>:nth-child(6), .wwx-tr6 tr>:nth-child(6),
+.tr7  tr>:nth-child(7), .wwx-tr7 tr>:nth-child(7),
+.tr8  tr>:nth-child(8), .wwx-tr8 tr>:nth-child(8),
+.tr9  tr>:nth-child(9), .wwx-tr9 tr>:nth-child(9),
+.tr10 tr>:nth-child(10), .wwx-tr10 tr>:nth-child(10) {
+    text-align: right;
+    font-family: 'wwx-digits', var(--wwx-font, 'Poppins', sans-serif);
+    font-variant-numeric: tabular-nums;
+}
+
+/**
+ * Table style 'tiles' (since v1.4)
+ * Rows as rounded tiles like the TileVisu itself, dimmed small header.
+ * Usage: <table class="wwx tiles"> ... </table>
+ * Column alignment with tcN/trN, sorted column with <th class="sel">
+ * (arrow down) or <th class="sel asc"> (arrow up), selected row with
+ * <tr class="sel">.
+ */
+table.wwx.tiles {
+    border-collapse: separate;
+    border-spacing: 0 3px;
+    font-size: 12px;
+    color: var(--content-color);
+}
+
+.wwx.tiles tr,
+.wwx.tiles tr:nth-child(even) {
+    border-bottom: 0px;
+    background-color: transparent;
+}
+
+.wwx.tiles thead {
+    font-weight: 500;
+    background-color: var(--card-color);
+}
+
+.wwx.tiles th {
+    padding: 0 8px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    white-space: nowrap;
+    color: rgb(from var(--content-color) r g b / 45%);
+}
+
+.wwx.tiles th.sel {
+    color: var(--content-color);
+}
+
+.wwx.tiles th.sel::after {
+    content: ' \2193';
+}
+
+.wwx.tiles th.sel.asc::after {
+    content: ' \2191';
+}
+
+.wwx.tiles td {
+    opacity: 100%;
+    padding: 4px 8px;
+    background-color: rgb(from var(--content-color) r g b / 4%);
+}
+
+.wwx.tiles tr td:first-child {
+    border-radius: 8px 0 0 8px;
+}
+
+.wwx.tiles tr td:last-child {
+    border-radius: 0 8px 8px 0;
+}
+
+.wwx.tiles tr td:only-child {
+    border-radius: 8px;
+}
+
+.wwx.tiles tr.sel td {
+    font-weight: 700;
+    background-color: rgb(from var(--content-color) r g b / 12%);
+}
+
+/**
+ * Scroll pane (since v1.10): only the table scrolls, sideways and down, while the lines
+ * above and below it (e.g. wwx-sub, wwx-foot) stay in place. The pane fills the rest of
+ * the tile height; the sticky table head and wwx-fix1 work inside it.
+ * Usage: <p class="wwx-sub">...</p><div class="wwx-scroll"><table class="wwx tiles">...</table></div><div class="wwx-foot">...</div>
+ */
+html:has(body > .wwx-scroll),
+body:has(> .wwx-scroll) {
+    height: 100%;
+}
+
+body:has(> .wwx-scroll) {
+    display: flex;
+    flex-direction: column;
+}
+
+.wwx-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* the sticky head reaches 3px above the pane edge, so no strip of the rows below shows through when browsers round the two edges apart */
+.wwx-scroll .wwx.tiles thead {
+    top: -3px;
+}
+
+.wwx-scroll .wwx.tiles thead th {
+    padding-top: 3px;
+}
+
+/**
+ * Fixed first column (since v1.10) for wide tables that scroll sideways in narrow tiles.
+ * Usage: <table class="wwx tiles wwx-fix1"> ... </table> (best inside wwx-scroll)
+ * The first column stays in place and is a little stronger (not cells spanning several columns,
+ * e.g. a note row). Content scrolling under it fades out over a few pixels instead of being cut
+ * hard; the fade has the color of the row, so it cannot be seen while nothing scrolls.
+ */
+.wwx.tiles.wwx-fix1 thead {
+    z-index: 2;
+}
+
+.wwx.tiles.wwx-fix1 tr > :first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: var(--card-color);
+}
+
+.wwx.tiles.wwx-fix1 tbody td:first-child:not([colspan]) {
+    font-weight: 500;
+    background-image: linear-gradient(rgb(from var(--content-color) r g b / 4%), rgb(from var(--content-color) r g b / 4%));
+}
+
+.wwx.tiles.wwx-fix1 tbody tr.sel td:first-child:not([colspan]) {
+    background-image: linear-gradient(rgb(from var(--content-color) r g b / 12%), rgb(from var(--content-color) r g b / 12%));
+}
+
+.wwx.tiles.wwx-fix1 thead:not(.lines) th:first-child::after,
+.wwx.tiles.wwx-fix1 tbody td:first-child:not([colspan])::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 12px;
+    pointer-events: none;
+    background: linear-gradient(to right, var(--wwx-fix1-edge), transparent);
+}
+
+.wwx.tiles.wwx-fix1 thead th:first-child {
+    --wwx-fix1-edge: var(--card-color);
+}
+
+.wwx.tiles.wwx-fix1 tbody td:first-child {
+    --wwx-fix1-edge: color-mix(in srgb, var(--content-color) 4%, var(--card-color));
+}
+
+.wwx.tiles.wwx-fix1 tbody tr.sel td:first-child {
+    --wwx-fix1-edge: color-mix(in srgb, var(--content-color) 12%, var(--card-color));
+}
+
+/* Column as narrow as its content (e.g. badges, time) */
+.wwx th.fit,
+.wwx td.fit {
+    width: 1%;
+    white-space: nowrap;
+}
+
+/* Helpers for content (usable in all table styles) */
+.wwx-sub {
+    display: block;
+    font-size: 10px;
+    color: rgb(from var(--content-color) r g b / 50%);
+}
+
+.wwx-dim {
+    color: rgb(from var(--content-color) r g b / 50%);
+}
+
+.wwx-nowrap {
+    white-space: nowrap;
+}
+
+/**
+ * Digits of equal width (since v1.10): Poppins, the font of the tile visualization, has no
+ * tabular figures, so 'tabular-nums' does nothing and a 1 is narrower than a 0. In wwx-digits,
+ * wwx-num and wwx-tr1...10 only the digits 0-9 come from Roboto, which the visualization ships as well
+ * (/assets/google_fonts); everything else stays Poppins. Other base font: --wwx-font.
+ * Usage: <td class="wwx-digits">21:00</td> (any element, alignment unchanged; also on a whole table)
+ */
+@font-face {
+    font-family: 'wwx-digits';
+    src: local('Roboto'), local('Roboto-Regular'), url('/assets/google_fonts/Roboto-Regular.ttf') format('truetype');
+    font-weight: 400;
+    unicode-range: U+0030-0039;
+}
+
+@font-face {
+    font-family: 'wwx-digits';
+    src: local('Roboto Medium'), local('Roboto-Medium'), url('/assets/google_fonts/Roboto-Medium.ttf') format('truetype');
+    font-weight: 500;
+    unicode-range: U+0030-0039;
+}
+
+@font-face {
+    font-family: 'wwx-digits';
+    src: local('Roboto Bold'), local('Roboto-Bold'), url('/assets/google_fonts/Roboto-Bold.ttf') format('truetype');
+    font-weight: 700;
+    unicode-range: U+0030-0039;
+}
+
+.wwx-digits,
+.wwx-num,
+.wwx .wwx-num {
+    font-family: 'wwx-digits', var(--wwx-font, 'Poppins', sans-serif);
+    font-variant-numeric: tabular-nums;
+}
+
+/**
+ * Number cell (since v1.8): right-aligned, digits of equal width so they line up.
+ * Usage: <td class="wwx-num">1.234,5 kWh</td> (also on <th> or any element)
+ */
+.wwx-num,
+.wwx .wwx-num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.wwx-alert {
+    font-weight: 600;
+    color: var(--wwx-error);
+}
+
+.wwx-note {
+    padding: 20px 8px;
+    text-align: center;
+    color: rgb(from var(--content-color) r g b / 55%);
+}
+
+.wwx-time {
+    padding: 2px 8px 0;
+    font-size: 10px;
+    text-align: right;
+    color: rgb(from var(--content-color) r g b / 45%);
+}
+
+/* Badges, colors like the message badges (default = neutral) */
+.wwx-badge {
+    display: inline-block;
+    margin: 1px 4px 1px 0;
+    padding: 1px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    color: rgb(from var(--content-color) r g b / 50%);
+    background-color: rgb(from var(--content-color) r g b / 10%);
+}
+
+.wwx-badge.fixed {
+    min-width: 58px;
+    margin: 0;
+}
+
+.wwx-badge.small {
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 9px;
+}
+
+.wwx-badge.green {
+    background-color: var(--wwx-green);
+}
+
+.wwx-badge.blue {
+    background-color: var(--wwx-blue);
+}
+
+.wwx-badge.yellow {
+    background-color: var(--wwx-yellow);
+}
+
+.wwx-badge.orange {
+    background-color: var(--wwx-orange);
+}
+
+.wwx-badge.red {
+    background-color: var(--wwx-red);
+}
+
+/**
+ * Refresh button and header line (since v1.5)
+ *
+ * <div class="wwx-head"><span class="wwx-title">Title</span>
+ *   <button class="wwx-refresh" data-refresh="key" title="Aktualisieren"></button></div>
+ * Look like the refresh button of the Blink tile; wwx.js calls ./hook/refresh?key=...
+ * and spins the icon while waiting ('busy'), 'error' on failure.
+ */
+.wwx-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 6px;
+    background-color: var(--card-color);
+}
+
+.wwx-head .wwx-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wwx-refresh {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    color: var(--accent-color);
+    background-color: color-mix(in srgb, var(--accent-color) 12%, transparent);
+}
+
+.wwx-refresh:hover {
+    background-color: color-mix(in srgb, var(--accent-color) 22%, transparent);
+}
+
+.wwx-refresh::before {
+    content: '';
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.34-5.66'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.34-5.66'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* one turn = WWX_TURN in wwx.js */
+.wwx-refresh.busy::before {
+    animation: wwx-spin 1s linear infinite;
+}
+
+.wwx-refresh.error {
+    color: var(--wwx-error);
+    background-color: color-mix(in srgb, var(--wwx-error) 12%, transparent);
+}
+
+@keyframes wwx-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Footer with timestamp and refresh button (since v1.6) */
+.wwx-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0 0 8px;
+    background-color: var(--card-color);
+}
+
+.wwx-foot .wwx-time {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+}
+
+.wwx-foot .wwx-refresh {
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+}
+
+.wwx-foot .wwx-refresh::before {
+    width: 15px;
+    height: 15px;
+}
+
+/**
+ * Badge color violet and tinted badges (since v1.6)
+ * - violet: e.g. 'All' in filters
+ * - tint: colored text on a light tint of the badge color (e.g. inactive filter)
+ */
+.wwx-badge.violet {
+    background-color: var(--wwx-violet);
+}
+
+.wwx-badge.green {
+    --wwx-tint: var(--wwx-green);
+}
+
+.wwx-badge.blue {
+    --wwx-tint: var(--wwx-blue);
+}
+
+.wwx-badge.yellow {
+    --wwx-tint: var(--wwx-yellow);
+}
+
+.wwx-badge.orange {
+    --wwx-tint: var(--wwx-orange);
+}
+
+.wwx-badge.red {
+    --wwx-tint: var(--wwx-red);
+}
+
+.wwx-badge.violet {
+    --wwx-tint: var(--wwx-violet);
+}
+
+.wwx-badge.tint {
+    color: var(--wwx-tint, var(--content-color));
+    background-color: rgb(from var(--wwx-tint, var(--content-color)) r g b / 16%);
+    font-weight: 500;
+}
+
+/**
+ * Badge color gray, action badges and bar (since v1.7)
+ *
+ * <div class="wwx-bar">
+ *   <div class="wwx-pick">            radio group: one selected, others 'tint'
+ *     <span class="wwx-badge is-all" data-refresh="key" data-args="filter=0">Alle</span>
+ *     <span class="wwx-badge is-error tint" data-refresh="key" data-args="filter=1">Fehler</span>
+ *   </div>
+ *   <div>                             toggles: on = full, off = 'tint'
+ *     <span class="wwx-badge blue wwx-toggle" data-refresh="key" data-args="auto=0">Auto</span>
+ *   </div>
+ * </div>
+ * wwx.js calls ./hook/refresh?key=...&<data-args>, 'busy' while waiting, 'error' on failure.
+ */
+.wwx-badge.gray {
+    --wwx-tint: var(--wwx-gray);
+}
+
+/* defined after 'tint', so only when not tinted */
+.wwx-badge.gray:not(.tint) {
+    background-color: var(--wwx-gray);
+}
+
+/* accent color for controls (switches, tabs, stepper value), palette colors stay for states */
+.wwx-badge.accent {
+    --wwx-tint: var(--accent-color);
+    font-weight: 400; /* like the standard buttons of the visu */
+}
+
+.wwx-badge.accent:not(.tint) {
+    color: var(--content-color);
+    background-color: var(--accent-color);
+}
+
+.wwx-badge[data-refresh] {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wwx-badge.busy {
+    opacity: .6;
+}
+
+.wwx-badge.error {
+    outline: 1px solid var(--wwx-error);
+    outline-offset: 1px;
+}
+
+.wwx-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    padding-bottom: 6px;
+}
+
+.wwx-bar > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+/**
+ * Status hint with a check in a circle in the ok color (since v1.7, role --wwx-ok since v1.14), e.g. instead of an
+ * empty table on status tiles: <div class="wwx-state"><span>Alles in Ordnung</span>
+ * <span class="wwx-sub">Keine Meldungen</span></div>
+ */
+.wwx-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 16px 8px;
+    text-align: center;
+}
+
+.wwx-state::before {
+    content: '';
+    width: 48px;
+    height: 48px;
+    margin-bottom: 6px;
+    border-radius: 50%;
+    background-color: var(--wwx-ok);
+    /* check solid, circle as a light tint of the same color (mask layers add up) */
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / 24px no-repeat, linear-gradient(rgb(0 0 0 / 15%), rgb(0 0 0 / 15%));
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / 24px no-repeat, linear-gradient(rgb(0 0 0 / 15%), rgb(0 0 0 / 15%));
+}
+
+/* badges in a bar group centered (a 'fixed' badge has no margin and was stretched, text at the top) */
+.wwx-bar > div {
+    align-items: center;
+}
+
+/**
+ * Form rows (since v1.11): caption on the left like the rows of the visu, controls on the right.
+ * <div class="wwx-form">
+ *   <div><span>Etage</span><div class="wwx-pick">...</div></div>
+ *   <div class="fill"><span>Räume</span><div class="wwx-check">...</div></div>
+ * </div>
+ * All rows have the same minimum height and gap. Controls that do not fit next to the caption
+ * move below it and wrap, always right-aligned.
+ * 'fill' puts them below the caption into columns of equal width over the full width, every row uses the
+ * columns of the first one: as many as fit, so it adapts to the device by itself
+ * (column at least --wwx-form-min, default 72px). Captions that are too long end with '...'.
+ */
+.wwx-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 6px;
+}
+
+.wwx-form > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    min-height: 26px;
+}
+
+.wwx-form > div > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    margin-left: auto;
+}
+
+.wwx-form > div.fill > div {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--wwx-form-min, 72px), 1fr));
+}
+
+.wwx-form > div.fill > div > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/**
+ * Multiple choice (since v1.11): toggles in a 'wwx-check' group show a check mark when on,
+ * so it is visible that several can be selected (unlike wwx-pick: exactly one, no check mark).
+ * <div class="wwx-check">
+ *   <span class="wwx-btn accent wwx-toggle" data-refresh="key" data-args="room=1">Küche</span>
+ *   <span class="wwx-btn accent tint wwx-toggle" data-refresh="key" data-args="room=2">Bad</span>
+ * </div>
+ */
+.wwx-check > :not(.tint)::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin: 0 3px 0 -3px;
+    vertical-align: -.15em;
+    background-color: currentcolor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/**
+ * Buttons (since v1.7): controls sized like the standard buttons of the visu
+ * (EPG bar): padding 4px 10px, radius 6px, 11px, normal weight, height 22px.
+ * <button class="wwx-btn">Jetzt</button> or <span class="wwx-btn accent">Spieltag</span>
+ * - accent (or a palette color): selected / on, plus 'tint': not selected / off
+ * - disabled (attribute or class): 30 %, busy: 60 %, error: outline in the error color
+ */
+.wwx-btn {
+    display: inline-block;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: normal;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--content-color);
+    background-color: rgb(from var(--content-color) r g b / 8%);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wwx-btn.accent {
+    --wwx-tint: var(--accent-color);
+}
+
+.wwx-btn.green {
+    --wwx-tint: var(--wwx-green);
+}
+
+.wwx-btn.blue {
+    --wwx-tint: var(--wwx-blue);
+}
+
+.wwx-btn.yellow {
+    --wwx-tint: var(--wwx-yellow);
+}
+
+.wwx-btn.orange {
+    --wwx-tint: var(--wwx-orange);
+}
+
+.wwx-btn.red {
+    --wwx-tint: var(--wwx-red);
+}
+
+.wwx-btn.violet {
+    --wwx-tint: var(--wwx-violet);
+}
+
+.wwx-btn.gray {
+    --wwx-tint: var(--wwx-gray);
+}
+
+/* selected / on: full color (text color see 'Readability' below) */
+.wwx-btn.accent:not(.tint),
+.wwx-btn.green:not(.tint),
+.wwx-btn.blue:not(.tint),
+.wwx-btn.yellow:not(.tint),
+.wwx-btn.orange:not(.tint),
+.wwx-btn.red:not(.tint),
+.wwx-btn.violet:not(.tint),
+.wwx-btn.gray:not(.tint) {
+    color: rgb(255, 255, 255);
+    background-color: var(--wwx-tint);
+}
+
+.wwx-btn.accent:not(.tint) {
+    color: var(--content-color);
+}
+
+/* not selected / off */
+.wwx-btn.tint {
+    color: var(--wwx-tint, var(--content-color));
+    background-color: rgb(from var(--wwx-tint, var(--content-color)) r g b / 16%);
+}
+
+/* role classes (since v1.12): same as the color classes, but with the color of the role */
+.wwx-badge.is-all,
+.wwx-btn.is-all {
+    --wwx-tint: var(--wwx-all);
+}
+
+.wwx-badge.is-error,
+.wwx-btn.is-error {
+    --wwx-tint: var(--wwx-error);
+}
+
+.wwx-badge.is-event,
+.wwx-btn.is-event {
+    --wwx-tint: var(--wwx-event);
+}
+
+.wwx-badge.is-warning,
+.wwx-btn.is-warning {
+    --wwx-tint: var(--wwx-warning);
+}
+
+.wwx-badge.is-info,
+.wwx-btn.is-info {
+    --wwx-tint: var(--wwx-info);
+}
+
+.wwx-badge.is-ok,
+.wwx-btn.is-ok {
+    --wwx-tint: var(--wwx-ok);
+}
+
+.wwx-badge.is-neutral,
+.wwx-btn.is-neutral {
+    --wwx-tint: var(--wwx-neutral);
+}
+
+.wwx-badge:is(.is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral):not(.tint),
+.wwx-btn:is(.is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral):not(.tint) {
+    background-color: var(--wwx-tint);
+}
+
+/**
+ * Readability (since v1.12): the text follows the color instead of always being white.
+ * - Full badges and buttons: dark text on light colors, white text on dark ones
+ *   (OKLCH lightness above --wwx-contrast-l, default .72; 'increase contrast' = .6).
+ * - Accent: --on-accent-color of the visu if present (module tiles, HTML boxes in newer Symcon versions),
+ *   otherwise the same rule.
+ * - Tinted ('tint'): text mixed of the color and the content color, --wwx-tint-mix (default 45%)
+ *   on light cards, --wwx-tint-mix-dark (default 60%) on dark cards (class 'wwx-dark' from wwx.js).
+ * Example: <style>:root { --wwx-contrast-l: .6; }</style>
+ */
+.wwx-badge:is(.green, .blue, .yellow, .orange, .red, .violet, .gray, .is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral):not(.tint),
+.wwx-btn:is(.green, .blue, .yellow, .orange, .red, .violet, .gray, .is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral):not(.tint) {
+    color: oklch(from var(--wwx-tint) clamp(.25, (var(--wwx-contrast-l, .72) - l) * 1000, 1) 0 0);
+}
+
+.wwx-badge.accent:not(.tint),
+.wwx-btn.accent:not(.tint) {
+    color: var(--on-accent-color, oklch(from var(--accent-color) clamp(.25, (var(--wwx-contrast-l, .72) - l) * 1000, 1) 0 0));
+}
+
+.wwx-badge.tint,
+.wwx-btn.tint {
+    color: color-mix(in srgb, var(--wwx-tint, var(--content-color)) var(--wwx-tint-mix, 45%), var(--content-color));
+}
+
+.wwx-dark .wwx-badge.tint,
+.wwx-dark .wwx-btn.tint {
+    color: color-mix(in srgb, var(--wwx-tint, var(--content-color)) var(--wwx-tint-mix-dark, 60%), var(--content-color));
+}
+
+.wwx-btn:disabled,
+.wwx-btn.disabled {
+    opacity: .3;
+    cursor: default;
+}
+
+.wwx-btn.busy {
+    opacity: .6;
+}
+
+.wwx-btn.error {
+    outline: 1px solid var(--wwx-error);
+    outline-offset: 1px;
+}
+
+/**
+ * Round start button (since v1.13) like the button of script tiles in the visu.
+ * <button class="wwx-run" data-refresh="key" data-args="start=1" title="Reinigen"></button>
+ * - accent by default, a palette color or a role (is-...) instead, plus 'tint' = off
+ * - icon: play by default, 'stop' or 'pause', or any SVG via --wwx-run-icon (mask, black = visible)
+ * - size: --wwx-run-size (default 26px = height of a form row)
+ * - busy: an arc spins around the button where the hover ring is, at least one turn like the refresh button (see wwx.js)
+ * - disabled (attribute or class): 30 %, error: outline in the error color (wwx.js as for every data-refresh)
+ */
+.wwx-run {
+    --wwx-tint: var(--accent-color);
+    --wwx-run-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M8.5 6v12l9.5-6z'/%3E%3C/svg%3E");
+    flex: none;
+    box-sizing: border-box;
+    width: var(--wwx-run-size, 26px);
+    height: var(--wwx-run-size, 26px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
+    cursor: pointer;
+    color: var(--on-accent-color, oklch(from var(--wwx-tint) clamp(.25, (var(--wwx-contrast-l, .72) - l) * 1000, 1) 0 0));
+    background-color: var(--wwx-tint);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wwx-run::before {
+    content: '';
+    width: 60%;
+    height: 60%;
+    background-color: currentColor;
+    -webkit-mask: var(--wwx-run-icon) center / contain no-repeat;
+    mask: var(--wwx-run-icon) center / contain no-repeat;
+}
+
+.wwx-run.stop {
+    --wwx-run-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='7' y='7' width='10' height='10' rx='1.5'/%3E%3C/svg%3E");
+}
+
+.wwx-run.pause {
+    --wwx-run-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M9 6.5v11M15 6.5v11'/%3E%3C/svg%3E");
+}
+
+.wwx-run.green {
+    --wwx-tint: var(--wwx-green);
+}
+
+.wwx-run.blue {
+    --wwx-tint: var(--wwx-blue);
+}
+
+.wwx-run.yellow {
+    --wwx-tint: var(--wwx-yellow);
+}
+
+.wwx-run.orange {
+    --wwx-tint: var(--wwx-orange);
+}
+
+.wwx-run.red {
+    --wwx-tint: var(--wwx-red);
+}
+
+.wwx-run.violet {
+    --wwx-tint: var(--wwx-violet);
+}
+
+.wwx-run.gray {
+    --wwx-tint: var(--wwx-gray);
+}
+
+.wwx-run.is-all {
+    --wwx-tint: var(--wwx-all);
+}
+
+.wwx-run.is-error {
+    --wwx-tint: var(--wwx-error);
+}
+
+.wwx-run.is-event {
+    --wwx-tint: var(--wwx-event);
+}
+
+.wwx-run.is-warning {
+    --wwx-tint: var(--wwx-warning);
+}
+
+.wwx-run.is-info {
+    --wwx-tint: var(--wwx-info);
+}
+
+.wwx-run.is-ok {
+    --wwx-tint: var(--wwx-ok);
+}
+
+.wwx-run.is-neutral {
+    --wwx-tint: var(--wwx-neutral);
+}
+
+/* --on-accent-color only fits the accent, other colors follow the readability rule */
+.wwx-run:is(.green, .blue, .yellow, .orange, .red, .violet, .gray, .is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral) {
+    color: oklch(from var(--wwx-tint) clamp(.25, (var(--wwx-contrast-l, .72) - l) * 1000, 1) 0 0);
+}
+
+.wwx-run.tint {
+    color: color-mix(in srgb, var(--wwx-tint) var(--wwx-tint-mix, 45%), var(--content-color));
+    background-color: rgb(from var(--wwx-tint) r g b / 16%);
+}
+
+.wwx-dark .wwx-run.tint {
+    color: color-mix(in srgb, var(--wwx-tint) var(--wwx-tint-mix-dark, 60%), var(--content-color));
+}
+
+.wwx-run:not(:disabled, .disabled, .busy):hover {
+    box-shadow: 0 0 0 3px rgb(from var(--wwx-tint) r g b / 22%);
+}
+
+.wwx-run:disabled,
+.wwx-run.disabled {
+    opacity: .3;
+    cursor: default;
+}
+
+/* one turn = WWX_TURN in wwx.js */
+.wwx-run.busy {
+    position: relative;
+    cursor: default;
+}
+
+/* arc spinning around the button, on the track of the hover ring */
+.wwx-run.busy::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    box-sizing: border-box;
+    border: 3px solid rgb(from var(--wwx-tint) r g b / 22%);
+    border-top-color: var(--wwx-tint);
+    border-radius: 50%;
+    animation: wwx-spin 1s linear infinite;
+    pointer-events: none;
+}
+
+.wwx-run.error {
+    outline: 1px solid var(--wwx-error);
+    outline-offset: 2px;
+}
+
+
+/**
+ * Stepper (since v1.7): − value + with delayed sending (see wwx.js)
+ * <span class="wwx-step" data-refresh="key" data-name="pre" data-values="..." data-value="5">
+ *   <span class="wwx-btn" data-step="-1">&minus;</span>
+ *   <span class="wwx-btn accent wwx-step-value">5 min</span>
+ *   <span class="wwx-btn" data-step="1">+</span>
+ * </span>
+ */
+.wwx-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wwx-step .wwx-step-value {
+    min-width: 64px;
+}
+
+.wwx-step:not([data-off]) .wwx-step-value {
+    cursor: default;
+}
+
+/**
+ * Browser filter (since v1.7, see wwx.js): filter badges in a '.wwx-pick[data-filter]',
+ * optional search field, hidden rows/lists get 'wwx-hide'.
+ * <input class="wwx-search" type="search" data-filter="key" placeholder="Suchen …">
+ */
+.wwx-hide {
+    display: none !important;
+}
+
+.wwx-pick[data-filter] [data-v] {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wwx-search {
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 120px;
+    height: 22px;
+    margin: 0;
+    padding: 0 8px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--content-color);
+    background: transparent;
+    border: 1px solid rgb(from var(--content-color) r g b / 30%);
+    border-radius: 6px;
+    outline: none;
+    box-shadow: none;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.wwx-search:focus {
+    border-color: var(--accent-color);
+}
+
+/* bar stays at the top while the list scrolls (lists without a sticky table head) */
+.wwx-bar.sticky {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--card-color);
+}
+
+/**
+ * Key figures (since v1.7): grid of small cards with label (icon + caption), value and sub line
+ * <div class="wwx-kpi">                                   min. card width: style="--wwx-kpi-min: 88px" (default 120px)
+ *   <div title="tooltip">
+ *     <span class="wwx-kpi-label"><svg viewBox="0 0 24 24">…</svg>Symcon</span>
+ *     <b>10.0 <small>/ 12</small> <span class="wwx-badge small green">aktuell</span></b>
+ *     <i>Kanal stable · Live Update 21.10.</i>              (optional)
+ *   </div>
+ * </div>
+ * Icons: 24×24 line icons (stroke), drawn in the accent color.
+ */
+.wwx-kpi {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--wwx-kpi-min, 120px), 1fr));
+    gap: 3px;
+    margin-bottom: 8px;
+}
+
+.wwx-kpi > div {
+    min-width: 0;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background-color: rgb(from var(--content-color) r g b / 4%);
+}
+
+.wwx-kpi-label {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 10px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: rgb(from var(--content-color) r g b / 55%);
+}
+
+.wwx-kpi-label svg {
+    width: 13px;
+    height: 13px;
+    margin-right: 4px;
+    vertical-align: -2px;
+    fill: none;
+    stroke: var(--accent-color);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.wwx-kpi b {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.wwx-kpi b small {
+    margin-left: -6px; /* unit/total sticks to the value, badges keep the gap */
+    white-space: pre; /* keeps a leading space, e.g. ' + 12' */
+    font-size: 11px;
+    font-weight: 400;
+    color: rgb(from var(--content-color) r g b / 55%);
+}
+
+.wwx-kpi b .wwx-badge {
+    margin: 0;
+}
+
+.wwx-kpi i {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-style: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: rgb(from var(--content-color) r g b / 55%);
+}
+
+/**
+ * Label line (since v1.8): caption on the left, value on the right, e.g. above a range bar or a sparkline;
+ * caption and value look like wwx-kpi-label and the value of a wwx-kpi card, the unit in <small> like there
+ * <div class="wwx-label"><span>Moisture <i>14 days</i></span><b>66<small> %</small></b></div>
+ */
+.wwx-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 10px;
+    text-transform: uppercase;
+    color: rgb(from var(--content-color) r g b / 55%);
+}
+
+.wwx-label > span {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wwx-label i {
+    display: inline;
+    margin: 0;
+    font-size: inherit;
+    font-style: normal;
+}
+
+.wwx-label b {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    text-transform: none;
+    white-space: nowrap;
+    color: var(--content-color);
+}
+
+.wwx-label b small {
+    margin-left: 0;
+    font-size: 11px;
+    font-weight: 400;
+    color: rgb(from var(--content-color) r g b / 55%);
+}
+
+/**
+ * Range bar (since v1.8): marker for the current value on a track, with an optional target range
+ * (e.g. soil moisture, fertilizer, humidity, state of charge)
+ * <div class="wwx-range" style="--wwx-range-from: 12%; --wwx-range-to: 67%; --wwx-range-value: 24%"></div>
+ * Positions in percent of the scale, written with a dot and '%'. The target range needs both from and to;
+ * without a value add 'novalue', otherwise the marker sits at 0 %. Values outside the scale stay at the edge.
+ * warn = value outside the target range (marker yellow), novalue = no marker (no reading).
+ * The target range is a state (ok), therefore green, not the accent color;
+ * accent = target range in the accent color, when it is not an ok state (e.g. a configured time window).
+ * Own colors per element: --wwx-range-band (target range), --wwx-range-mark (marker).
+ */
+.wwx-range {
+    position: relative;
+    min-width: 40px;
+    height: 8px;
+    margin: 5px 0 3px;
+    border-radius: 4px;
+    background-color: rgb(from var(--content-color) r g b / 10%);
+}
+
+.wwx-range::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: clamp(0%, var(--wwx-range-from, 0%), 100%);
+    right: clamp(0%, calc(100% - var(--wwx-range-to, 0%)), 100%);
+    border-radius: 4px;
+    background-color: var(--wwx-range-band, rgb(from var(--wwx-ok) r g b / 35%));
+}
+
+.wwx-range.accent {
+    --wwx-range-band: rgb(from var(--accent-color) r g b / 35%);
+}
+
+.wwx-range::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: clamp(2px, var(--wwx-range-value, 0%), calc(100% - 2px));
+    width: 4px;
+    height: 14px;
+    margin-left: -2px;
+    border-radius: 2px;
+    background-color: var(--wwx-range-mark, var(--content-color));
+}
+
+.wwx-range.warn::after {
+    background-color: var(--wwx-warning);
+}
+
+.wwx-range.novalue::after {
+    display: none;
+}
+
+/**
+ * Sparkline (since v1.8): small history curve as inline SVG, colors only from here;
+ * line in the content color, band in the ok color (role --wwx-ok); 'accent' = line and band in the accent color.
+ * Own colors per element: --wwx-spark-line, --wwx-spark-band
+ * <svg class="wwx-spark" viewBox="0 0 300 40" preserveAspectRatio="none">
+ *   <rect class="band" x="0" y="8" width="300" height="14"/>      target range (optional)
+ *   <line class="grid" x1="100" y1="0" x2="100" y2="40"/>          grid line, e.g. start of a week (optional)
+ *   <polyline class="line" fill="none" points="0,20 150,10 300,12"/>
+ * </svg>
+ * The server scales the points to the viewBox, y between 2 and 38 so peaks are not cut off; the SVG stretches
+ * to the width of the tile. fill="none" keeps the line from being filled black where wwx.css is not loaded.
+ */
+.wwx-spark {
+    display: block;
+    width: 100%;
+    min-width: 40px;
+    height: 30px;
+    margin-top: 4px;
+    border-radius: 4px;
+    background-color: rgb(from var(--content-color) r g b / 5%);
+}
+
+.wwx-spark .band {
+    fill: var(--wwx-spark-band, rgb(from var(--wwx-ok) r g b / 25%));
+}
+
+/* accent: like the charts of the visu, --chart-color of the design if present (since v1.12), otherwise the accent color */
+.wwx-spark.accent {
+    --wwx-spark-line: var(--chart-color, var(--accent-color));
+    --wwx-spark-band: rgb(from var(--chart-color, var(--accent-color)) r g b / 25%);
+}
+
+.wwx-spark .grid {
+    stroke: rgb(from var(--content-color) r g b / 15%);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.wwx-spark .line {
+    fill: none;
+    stroke: var(--wwx-spark-line, var(--content-color));
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+/**
+ * Timeline (since v1.9): periods on a shared time axis, one track per row
+ * (e.g. battery history over years, run times of a heat pump over a day)
+ * Axis, e.g. in the table head:
+ * <div class="wwx-timeline-axis"><span style="--wwx-timeline-at: 0%">2014</span><span style="--wwx-timeline-at: 16.7%">2016</span></div>
+ * Track:
+ * <div class="wwx-timeline" style="--wwx-timeline-grid: 16.7%">
+ *   <i class="green" style="--wwx-timeline-from: 10%; --wwx-timeline-to: 30%; --wwx-timeline-size: 60%" tabindex="0" data-tip="..."></i>
+ *   <i class="gray now" style="--wwx-timeline-from: 30%; --wwx-timeline-to: 100%"></i>
+ * </div>
+ * Legend: <span class="wwx-timeline-key green">Run time</span>
+ * In a table: <th class="wwx-timeline-col"> on the column of axis and tracks (60 % of the width).
+ * Positions in percent of the axis, written with a dot and '%'; the server computes them, the axis starts at a grid line.
+ * --wwx-timeline-grid: distance of the vertical grid lines (optional), --wwx-timeline-size: bar height (optional, default full).
+ * Bar color in the content color, palette classes for a state or meaning, accent like wwx-spark, own color via --wwx-timeline-color.
+ * now = ongoing period (hatched). data-tip shows a hint on hover, with tabindex="0" also on tap (no JavaScript).
+ */
+.wwx-timeline {
+    position: relative;
+    height: 28px;
+    min-width: 80px;
+    background-image: repeating-linear-gradient(to right, rgb(from var(--content-color) r g b / 12%) 0 1px, transparent 1px var(--wwx-timeline-grid, 100%));
+}
+
+.wwx-timeline > i {
+    position: absolute;
+    bottom: 0;
+    left: clamp(0%, var(--wwx-timeline-from, 0%), 100%);
+    right: clamp(0%, calc(100% - var(--wwx-timeline-to, 100%)), 100%);
+    box-sizing: border-box;
+    min-width: 3px;
+    height: clamp(3px, var(--wwx-timeline-size, 100%), 100%);
+    padding-left: 1px;
+    border-radius: 2px;
+    background-clip: content-box;
+    background-color: var(--wwx-timeline-color, rgb(from var(--content-color) r g b / 55%));
+    font-style: normal;
+}
+
+.wwx-timeline > i.now,
+.wwx-timeline-key.now::before {
+    background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(from var(--card-color) r g b / 45%) 3px 5px);
+}
+
+.wwx-timeline > i.accent,
+.wwx-timeline-key.accent {
+    --wwx-timeline-color: var(--accent-color);
+}
+
+.wwx-timeline > i.green,
+.wwx-timeline-key.green {
+    --wwx-timeline-color: var(--wwx-green);
+}
+
+.wwx-timeline > i.blue,
+.wwx-timeline-key.blue {
+    --wwx-timeline-color: var(--wwx-blue);
+}
+
+.wwx-timeline > i.yellow,
+.wwx-timeline-key.yellow {
+    --wwx-timeline-color: var(--wwx-yellow);
+}
+
+.wwx-timeline > i.orange,
+.wwx-timeline-key.orange {
+    --wwx-timeline-color: var(--wwx-orange);
+}
+
+.wwx-timeline > i.red,
+.wwx-timeline-key.red {
+    --wwx-timeline-color: var(--wwx-red);
+}
+
+.wwx-timeline > i.violet,
+.wwx-timeline-key.violet {
+    --wwx-timeline-color: var(--wwx-violet);
+}
+
+.wwx-timeline > i.gray,
+.wwx-timeline-key.gray {
+    --wwx-timeline-color: var(--wwx-gray);
+}
+
+.wwx-timeline > i.is-all,
+.wwx-timeline-key.is-all {
+    --wwx-timeline-color: var(--wwx-all);
+}
+
+.wwx-timeline > i.is-error,
+.wwx-timeline-key.is-error {
+    --wwx-timeline-color: var(--wwx-error);
+}
+
+.wwx-timeline > i.is-event,
+.wwx-timeline-key.is-event {
+    --wwx-timeline-color: var(--wwx-event);
+}
+
+.wwx-timeline > i.is-warning,
+.wwx-timeline-key.is-warning {
+    --wwx-timeline-color: var(--wwx-warning);
+}
+
+.wwx-timeline > i.is-info,
+.wwx-timeline-key.is-info {
+    --wwx-timeline-color: var(--wwx-info);
+}
+
+.wwx-timeline > i.is-ok,
+.wwx-timeline-key.is-ok {
+    --wwx-timeline-color: var(--wwx-ok);
+}
+
+.wwx-timeline > i.is-neutral,
+.wwx-timeline-key.is-neutral {
+    --wwx-timeline-color: var(--wwx-neutral);
+}
+
+.wwx-timeline > i[data-tip] {
+    outline: none;
+}
+
+.wwx-timeline > i[data-tip]:is(:hover, :focus) {
+    z-index: 3;
+    outline: 1px solid var(--content-color);
+    outline-offset: 1px;
+}
+
+.wwx-timeline > i[data-tip]:is(:hover, :focus)::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 0;
+    z-index: 2;
+    /* moves with the position of the bar: left-aligned at the start of the axis, right-aligned at its end */
+    transform: translateX(calc(-1 * clamp(0%, var(--wwx-timeline-from, 0%), 100%)));
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--card-color);
+    background-color: var(--content-color);
+    pointer-events: none;
+}
+
+.wwx-timeline-axis {
+    position: relative;
+    height: 1.4em;
+    min-width: 80px;
+}
+
+.wwx-timeline-axis > span {
+    position: absolute;
+    left: clamp(0%, var(--wwx-timeline-at, 0%), 100%);
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+/* table column of the timeline: asks for 60 % of the width, otherwise long captions take the free space */
+th.wwx-timeline-col {
+    width: 60%;
+}
+
+.wwx-timeline-key {
+    white-space: nowrap;
+}
+
+.wwx-timeline-key::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-radius: 2px;
+    background-color: var(--wwx-timeline-color, rgb(from var(--content-color) r g b / 55%));
+}
+
+/**
+ * Hover (since v1.7), like the refresh button: every clickable control (wwx-btn, badges with
+ * data-refresh, filter badges) gets a stronger background - except selected (full color),
+ * disabled and busy ones.
+ */
+.wwx-btn:not(.accent, .green, .blue, .yellow, .orange, .red, .violet, .gray, .is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral):not(:disabled, .disabled, .busy):hover {
+    background-color: rgb(from var(--content-color) r g b / 14%);
+}
+
+.wwx-badge:is([data-refresh], .wwx-pick[data-filter] [data-v]):not(.accent, .green, .blue, .yellow, .orange, .red, .violet, .gray, .is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral):not(.disabled, .busy):hover {
+    background-color: rgb(from var(--content-color) r g b / 16%);
+}
+
+.wwx-btn.tint:not(:disabled, .disabled, .busy):hover,
+.wwx-badge.tint:is([data-refresh], .wwx-pick[data-filter] [data-v]):not(.disabled, .busy):hover {
+    background-color: rgb(from var(--wwx-tint, var(--content-color)) r g b / 22%);
+}

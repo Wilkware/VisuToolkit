@@ -1,0 +1,16 @@
+{
+    "id": "{B02D15AE-DF33-D662-B2D5-4B4C80914ACB}",
+    "name": "Visu Tile",
+    "url": "https://wilkware.de/module/visutoolkit/",
+    "type": 3,
+    "vendor": "Wilkware",
+    "aliases": [],
+    "parentRequirements": [
+        "{EDF8738B-3B4D-FB43-5E14-9F6A69E0D789}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{57F771BD-2A00-AF55-4489-BFF80A15636C}"
+    ],
+    "prefix": "WWXVT"
+}
