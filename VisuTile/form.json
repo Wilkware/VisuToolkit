@@ -20,7 +20,7 @@
                         },
                         {
                             "type": "Label",
-                            "caption": "Shows an HTML variable as a flicker-free tile in the tile visualization and passes clicks on to its script."
+                            "caption": "Shows HTML content from a script or an existing variable as a flicker-free tile and passes clicks on to a script."
                         }
                     ]
                 }
@@ -29,8 +29,11 @@
         {
             "type": "ExpansionPanel",
             "caption": "📄 Content ...",
-            "expanded": true,
             "items": [
+                {
+                    "type": "Label",
+                    "caption": "The instance itself is the tile: put it (or a link to it) into the visualization. The central instance is chosen via 'Change gateway' at the top."
+                },
                 {
                     "type": "Select",
                     "name": "Source",
@@ -38,7 +41,7 @@
                     "width": "300px",
                     "options": [
                         {
-                            "caption": "Script (IPS_RequestAction)",
+                            "caption": "Script (WWXVT_SetContent)",
                             "value": 0
                         },
                         {
@@ -58,8 +61,34 @@
                     ]
                 },
                 {
+                    "type": "Select",
+                    "name": "Fullscreen",
+                    "caption": "Full screen shows",
+                    "width": "300px",
+                    "options": [
+                        {
+                            "caption": "HTML content",
+                            "value": 0
+                        },
+                        {
+                            "caption": "List of the child objects",
+                            "value": 1
+                        }
+                    ]
+                },
+                {
                     "type": "Label",
-                    "caption": "With source script, a script sends the content via IPS_RequestAction(<tile ID>, 'Content', $html). An existing variable may also contain a complete document as for the HTML box. wwx.js and wwx.css always come from the central instance."
+                    "name": "HintScript",
+                    "caption": "A script sends the content with WWXVT_SetContent(<tile ID>, $html). 'Create script from template' below sets up a ready-made example."
+                },
+                {
+                    "type": "Label",
+                    "name": "HintVariable",
+                    "caption": "Shows an existing string variable, also a complete document as for the HTML box. Own includes of wwx.js and wwx.css are ignored, the tile always uses those of the central instance."
+                },
+                {
+                    "type": "Label",
+                    "caption": "The list shows the visible objects below the instance (e.g. links to variables), the arrows of the tile then lead directly to it. Hidden objects such as the content script do not appear in it."
                 }
             ]
         },
@@ -100,7 +129,7 @@
                             }
                         },
                         {
-                            "caption": "Allowed values (comma separated)",
+                            "caption": "Allowed values (e.g. 1, 2, 5-10 or *)",
                             "name": "Values",
                             "width": "auto",
                             "add": "",
@@ -120,7 +149,45 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Clicks (data-refresh, steppers) start the target script with $_IPS['KEY'] and $_IPS['ARGS'] (JSON). Without a target script the content script created from the template is used. Only listed keys are accepted, one row per key and parameter. Parameters that are not listed are ignored, values that are not allowed are rejected. The lock time only applies to clicks without arguments and counts from the last run of the script."
+                    "caption": "Clicks in the tile (data-refresh, steppers) start the target script with $_IPS['KEY'] and $_IPS['ARGS']. Without a target script the content script from the template runs. Only listed keys and values are accepted: one row per key and parameter, values separated by commas, ranges like 1-99 or * for any value. The lock time keeps ↻ from starting the script again and again (clicks without arguments only)."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "📂 Open objects ...",
+            "items": [
+                {
+                    "type": "List",
+                    "name": "Objects",
+                    "caption": "Objects",
+                    "rowCount": 5,
+                    "add": true,
+                    "delete": true,
+                    "columns": [
+                        {
+                            "caption": "Key",
+                            "name": "Key",
+                            "width": "180px",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Object",
+                            "name": "Object",
+                            "width": "auto",
+                            "add": 1,
+                            "edit": {
+                                "type": "SelectObject"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Elements with data-open=\"key\" open the assigned object (variable, instance, category ...) as maximized tile, e.g. a variable with an enumeration shows its list. The object must be reachable from the start category of the visualization. Keys without an object are disabled in the tile."
                 }
             ]
         }
@@ -129,7 +196,6 @@
         {
             "type": "ExpansionPanel",
             "caption": "🚀 Execute action ...",
-            "expanded": true,
             "items": [
                 {
                     "type": "RowLayout",
@@ -215,7 +281,12 @@
         {
             "code": 202,
             "icon": "error",
-            "caption": "No active central instance (Visu Core) connected."
+            "caption": "No active central instance: choose a Visu Core via 'Change gateway' at the top or check its status."
+        },
+        {
+            "code": 203,
+            "icon": "error",
+            "caption": "The selected target script does not exist."
         }
     ]
 }

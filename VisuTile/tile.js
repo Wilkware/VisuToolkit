@@ -32,8 +32,9 @@
         return src ? 'src:' + new URL(src, document.baseURI).href : 'text:' + script.textContent;
     }
 
-    // Replace the content: everything in the body except scripts, styles and stylesheets of the first delivery goes,
-    // the new nodes go directly into the body (wwx.css has rules like body:has(> .wwx-scroll))
+    // Replace the content: the body holds only the content, so all of it goes, including styles, stylesheets and
+    // scripts of the previous content; the new nodes go directly into the body (wwx.css has rules like
+    // body:has(> .wwx-scroll))
     function replace(html) {
         if (previous === null) {
             previous = {};
@@ -42,11 +43,9 @@
         var current = {};
         var template = document.createElement('template');
         template.innerHTML = html;
-        Array.prototype.slice.call(document.body.childNodes).forEach(function (node) {
-            if (['SCRIPT', 'STYLE', 'LINK'].indexOf(node.nodeName) < 0 || (node.hasAttribute && node.hasAttribute('data-wwxt'))) {
-                document.body.removeChild(node);
-            }
-        });
+        while (document.body.firstChild) {
+            document.body.removeChild(document.body.firstChild);
+        }
         Array.prototype.slice.call(template.content.childNodes).forEach(function (node) {
             if (node.nodeName === 'SCRIPT') {
                 var key = scriptKey(node);
@@ -59,12 +58,12 @@
                     } else {
                         script.textContent = node.textContent;
                     }
-                    script.setAttribute('data-wwxt', '');
                     document.body.appendChild(script);
+                    return;
                 }
-            } else {
-                document.body.appendChild(node);
             }
+            // a script of the previous content stays inert (it comes from a template and does not run again)
+            document.body.appendChild(node);
         });
         previous = current;
         // filters and relative times as after loading the page
@@ -73,13 +72,15 @@
         }
     }
 
-    // While the tile is operated (click less than 1.5 s ago, a button still waits) no new content is inserted: it would
-    // overwrite the intermediate state in the browser (e.g. of a stepper). The latest content follows afterwards.
+    // While the tile is operated (click less than 1.5 s ago, a request of wwx.send still waits for its answer) no new
+    // content is inserted: it would overwrite the intermediate state in the browser (e.g. of a stepper). The latest
+    // content follows afterwards. Buttons, steppers and sliders all go through wwx.send, so the own markup (e.g. a
+    // class 'busy') does not matter.
     var lastUse = 0;
     var pending = null;
     document.addEventListener('click', function () { lastUse = Date.now(); }, true);
     function inUse() {
-        return (Date.now() - lastUse < 1500) || document.querySelector('.busy') !== null;
+        return (Date.now() - lastUse < 1500) || (Object.keys(open).length > 0);
     }
     function later() {
         if (pending === null) {

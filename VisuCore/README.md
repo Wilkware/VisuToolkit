@@ -51,36 +51,26 @@ __Konfigurationsseite__:
 
 _Einstellungsbereich:_
 
-> 🌐 Auslieferung ...
+> 🔄 Aktualisierung ...
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Aktive Version                      | Version von `wwx.js` und `wwx.css`, die der WebHook ausliefert, und ihre Quelle (mitgeliefert oder GitHub)
+Aktive Version                      | Version von `wwx.js` und `wwx.css`, die der WebHook ausliefert, und ihre Quelle (mitgeliefert oder GitHub). Sie steht auch als Kurzinfo neben der Instanz im Objektbaum.
 Mitgelieferte Version               | Version, die das Modul mitbringt
-Geladene Version                    | Von GitHub geladene Version (oder keine)
-Adresse                             | Adresse des WebHooks dieser Zentrale (`/hook/visutoolkit<ID>/`)
-Kachel-URL                          | URL, mit der die Kacheln `wwx.js` laden (mit Versions-Hash)
-
-Ist die Adresse schon belegt (etwa durch einen von Hand angelegten WebHook gleichen Namens), meldet die Zentrale einen Fehler.
+Letztes Ergebnis                    | Zeitpunkt und Ergebnis der letzten Aktion (Prüfen, Installieren, Zurücksetzen), auch der automatischen Prüfung
+Aktualisierung                      | _Nur manuell_ (Standard): nur über die Knöpfe im Aktionsbereich; _Automatisch_: prüft im Prüfintervall und installiert neuere Versionen mit gleicher Schnittstelle; _Nur mitgelieferte Version_: keine Verbindung zu GitHub, es wird immer die mitgelieferte Version ausgeliefert
+Prüfintervall                       | Abstand der automatischen Prüfung in Tagen (nur bei _Automatisch_). Schlägt eine Prüfung fehl (z. B. GitHub nicht erreichbar), wird frühestens nach einem Tag erneut geprüft.
 
 > 🎨 Farben ...
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Palette                             | Nuance der 7 Farben von WwxTileVisu (Grün, Blau, Gelb, Orange, Rot, Violett, Grau), transparent = Standard von `wwx.css`. Gedacht für Nuancen, nicht für andere Farbtöne.
-Rollen                              | Welche Farbe für welche Bedeutung steht (Alle, Fehler, Ereignis, Warnung, Info, OK, Neutral; Klassen `is-…`): eine Palettenfarbe; ist eine eigene Farbe gesetzt, hat sie Vorrang. Vorbelegt mit der Zuordnung aus `wwx.css`. Die Fehlerzustände von Knöpfen und Badges (`error`) nutzen in `wwx.css` die Palettenfarbe Rot, nicht die Rolle Fehler.
+Palette                             | Nuance der 7 Farben von WwxTileVisu (Grün, Blau, Gelb, Orange, Rot, Violett, Grau), vorbelegt mit den Standardfarben von `wwx.css`. Ausgeliefert wird nur, was vom Standard abweicht; transparent = Standardfarbe. Gedacht für Nuancen, z. B. ein etwas dunkleres Grün, nicht für andere Farbtöne.
+Rollen                              | Welche Farbe für welche Bedeutung steht (Alle, Fehler, Ereignis, Warnung, Info, OK, Neutral; Klassen `is-…`), die Spalte _Wo zu sehen_ nennt je Rolle ein Beispiel: eine Palettenfarbe; ist eine eigene Farbe gesetzt, hat sie Vorrang. Vorbelegt mit der Zuordnung aus `wwx.css`. Alle Fehlerzustände (Knöpfe, Badges, `wwx-alert`, `wwx-state`, Bänder von Range und Spark) nutzen die Rolle Fehler (`--wwx-error`), Warnungen und OK-Zustände entsprechend ihre Rollen.
 Fehlerfarbe des Designs             | Schalter: Die Rolle Fehler nimmt die Fehlerfarbe des Visualisierungs-Designs (`--error-color`). Liefert das Design keine, gilt die Zuordnung der Rolle Fehler aus der Liste.
-Kontrastschwelle                    | Schieberegler 50–90 %: bis zu dieser Helligkeit einer Farbfläche ist die Schrift hell, darüber dunkel (`--wwx-contrast-l`). 72 % ist der Standard, kleinere Werte (z. B. 60 %) erhöhen den Kontrast auf hellen Farben.
+Kontrastschwelle                    | Schieberegler 50–90 %: bis zu dieser Helligkeit einer Farbfläche ist die Schrift hell, darüber dunkel (`--wwx-contrast-l`). 72 % ist der Standard, kleinere Werte (z. B. 60 %) ergeben mehr dunkle Schrift auf hellen Farben und damit besser lesbaren Text.
 
-Die Farben gelten für alle Kacheln dieser Zentrale; mehrere Zentralen können unterschiedliche Farben haben. Nach einer Änderung laden offene Kacheln neu.
-
-> 🔄 Aktualisierung ...
-
-Name                                | Beschreibung
-------------------------------------|--------------------------------------------
-Aktualisierung                      | _Nur manuell_ (Standard): nur über die Knöpfe im Aktionsbereich; _Automatisch_: prüft im Prüfintervall und installiert neuere Versionen mit gleicher Schnittstelle; _Nur mitgelieferte Version_: keine Verbindung zu GitHub, es wird immer die mitgelieferte Version ausgeliefert
-Prüfintervall                       | Abstand der automatischen Prüfung in Tagen (nur bei _Automatisch_)
-Letztes Ergebnis                    | Zeitpunkt und Ergebnis der letzten Aktion (Prüfen, Aktualisieren, Zurücksetzen)
+Die Farben gelten für alle Kacheln dieser Zentrale; mehrere Zentralen können unterschiedliche Farben haben. Nach einer Änderung laden offene Kacheln neu. Die Werte werden als `:root`-Variablen ausgeliefert und lassen sich im Inhalt einer Kachel per eigenem Style weiter überschreiben. Ungültige Einstellungen (z. B. Kontrast außerhalb 50–90 %, unbekannte Rolle) werden ignoriert und als Warnung im Meldungsfenster gemeldet.
 
 _Aktionsbereich:_
 
@@ -89,8 +79,19 @@ _Aktionsbereich:_
 Aktion                              | Beschreibung
 ------------------------------------|--------------------------------------------
 Jetzt prüfen                        | Fragt die neueste Version bei GitHub ab, ohne sie zu installieren
-Aktualisieren                       | Lädt eine neuere Version und liefert sie aus
-Auf mitgelieferte Version zurücksetzen | Verwirft die geladene Version
+Neue Version installieren           | Lädt eine neuere Version und liefert sie aus
+Auf mitgelieferte Version zurücksetzen | Verwirft die von GitHub geladene Version (nur aktiv, wenn eine neuere als die mitgelieferte geladen ist). Ist die mitgelieferte Version nach einem Modul-Update gleich neu oder neuer, verwirft die Zentrale die geladene von selbst. Im Modus _Automatisch_ kommt die neuere Version bei der nächsten Prüfung wieder, dauerhaft bleibt die mitgelieferte nur mit _Nur mitgelieferte Version_
+
+Im Modus _Nur mitgelieferte Version_ sind die Knöpfe gesperrt. Fehler beim Prüfen oder Laden werden zusätzlich als Warnung im Meldungsfenster gemeldet.
+
+> 🔧 Technische Details ...
+
+Name                                | Beschreibung
+------------------------------------|--------------------------------------------
+Adresse                             | Adresse des WebHooks dieser Zentrale (`/hook/visutoolkit<ID>/`)
+Kachel-URL                          | URL, mit der die Kacheln `wwx.js` laden (mit Versions-Hash)
+
+Ist die Adresse schon belegt (etwa durch einen von Hand angelegten WebHook gleichen Namens), meldet die Zentrale einen Fehler.
 
 ### 5. Statusvariablen
 
@@ -113,6 +114,14 @@ Das Modul stellt keine direkten Funktionsaufrufe zur Verfügung.
 v1.0.20261210
 
 * _NEU_: Initialversion
+
+## Danksagung
+
+Ich möchte mich für die Unterstützung bei der Entwicklung dieser Bibliothek bedanken bei ...
+
+* _[bumaas](https://github.com/bumaas)_ : für die gemeinsame Entwicklung des Konzepts der Modul-Kachel sowie für die ausführlichen Tests, Code-Reviews und die wertvollen Rückmeldungen aus Sicht von Bediener und KI 👍
+
+Vielen Dank!
 
 ## Entwickler
 

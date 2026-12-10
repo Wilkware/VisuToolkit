@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg?style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![Actions](https://img.shields.io/github/actions/workflow/status/wilkware/VisuToolkit/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/Wilkware/VisuToolkit/actions)
 
-Zeigt eine HTML-Variable flackerfrei als Kachel in der Kachel-Visualisierung an und gibt Klicks an ihr Skript weiter.
+Zeigt HTML-Inhalt aus einem Skript oder einer bestehenden Variable als Kachel an, aktualisiert ihn ohne Neuladen und gibt Klicks an ein Skript weiter.
 
 ## Inhaltsverzeichnis
 
@@ -24,10 +24,11 @@ Zeigt eine HTML-Variable flackerfrei als Kachel in der Kachel-Visualisierung an 
 ### 1. Funktionsumfang
 
 * Zeigt HTML-Inhalt mit [WwxTileVisu](https://github.com/Wilkware/WwxTileVisu) als Modul-Kachel in der Kachel-Visualisierung an, auch im Vollbild.
-* Flackerfrei: Die Kachel lädt einmal, danach kommt bei jeder Änderung nur der neue Inhalt. Filter und relative Zeiten von `wwx.js` werden danach neu angewendet.
+* Ohne Neuladen: Die Kachel lädt einmal, danach kommt bei jeder Änderung nur der neue Inhalt. Filter und relative Zeiten von `wwx.js` werden danach neu angewendet.
 * Während der Bedienung (Klick, laufender Knopf) hält die Kachel neue Inhalte kurz zurück, damit Zwischenstände erhalten bleiben.
-* Quelle ist ein Skript, das den Inhalt per `IPS_RequestAction` an die Kachel schickt, oder eine bestehende HTML-Variable. Diese darf auch ein vollständiges Dokument wie für die HTML-Box enthalten.
+* Quelle ist ein Skript, das den Inhalt per `WWXVT_SetContent` an die Kachel schickt, oder eine bestehende HTML-Variable. Diese darf auch ein vollständiges Dokument wie für die HTML-Box enthalten.
 * Klicks (Aktualisieren-Knopf, Aktions-Badges und -Knöpfe mit `data-refresh`, Stepper) laufen über die Visualisierung und sind damit über deren Passwort abgesichert, ein offener Webhook ist nicht nötig. Die Kachel prüft Schlüssel und Werte, hält eine Sperrzeit ein und startet dann ihr Zielskript.
+* Objekte öffnen (`data-open`): Ein Klick öffnet eine Variable, Instanz oder Kategorie als maximierte Kachel, z. B. die Auswahlliste einer Variable. Die Zuordnung Schlüssel → Objekt steht im Formular.
 * Die Instanz selbst ist die Kachel: Sie wird direkt (oder per Link) in die Visualisierung gehängt.
 * Auf Knopfdruck legt die Instanz ein Inhaltsskript aus einer Vorlage an, das Inhalt und Klicks in einem Skript behandelt.
 * `wwx.js` und `wwx.css` kommen immer von der verbundenen Visu Zentrale, das Kopieren nach `/user` entfällt. Eigene Einbindungen von `wwx.js`/`wwx.css` im Dokument werden ignoriert.
@@ -59,23 +60,24 @@ _Einstellungsbereich:_
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Quelle                              | _Skript_: Ein Skript schickt den Inhalt per `IPS_RequestAction` (siehe unten), die Kachel merkt sich den letzten Stand auch über einen Neustart. _Bestehende HTML-Variable_: zeigt eine vorhandene String-Variable an.
+Quelle                              | _Skript_: Ein Skript schickt den Inhalt per `WWXVT_SetContent` (siehe unten), die Kachel merkt sich den letzten Stand auch über einen Neustart. _Bestehende HTML-Variable_: zeigt eine vorhandene String-Variable an.
 HTML-Variable                       | Die bestehende Variable (nur sichtbar bei Quelle _Bestehende HTML-Variable_)
+Vollbild zeigt                      | _HTML-Inhalt_ (Standard) oder _Liste der Unterobjekte_: Dann zeigt nur die Kachel das HTML, das Vollbild die sichtbaren Objekte unter der Instanz (z. B. Links auf Variablen) und die Pfeile der Kachel führen direkt dorthin. Versteckte Objekte wie das Inhaltsskript erscheinen nicht.
 
 Inhalt per Skript setzen (`12345` = ID der Kachel-Instanz):
 
 ```php
-IPS_RequestAction(12345, 'Content', '<div class="wwx-bar"><span>Test</span></div>');
+WWXVT_SetContent(12345, '<div class="wwx-bar"><span>Test</span></div>');
 ```
 
-Bleibt der Inhalt gleich, wird nichts an die Kachel gesendet.
+Bleibt der Inhalt gleich, wird nichts an die Kachel gesendet. Den Inhalt setzen nur Skripte, aus der Visualisierung heraus lässt er sich nicht ändern.
 
 > 🖱️ Klicks ...
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
 Zielskript                          | Skript, das bei einem Klick startet. Ohne Auswahl wird das aus der Vorlage angelegte Inhaltsskript genommen. Es bekommt `$_IPS['KEY']` (Schlüssel aus `data-refresh`) und `$_IPS['ARGS']` (geprüfte Argumente als JSON).
-Schlüssel                           | Erlaubte Schlüssel, je Schlüssel und Parameter eine Zeile mit den erlaubten Werten (kommagetrennt). Eine Zeile ohne Parameter erlaubt nur den Schlüssel.
+Schlüssel                           | Erlaubte Schlüssel, je Schlüssel und Parameter eine Zeile mit den erlaubten Werten (kommagetrennt). Ganzzahlige Bereiche wie `5-10` oder `-5-5` sind möglich, `*` erlaubt jeden Wert. Eine Zeile ohne Parameter erlaubt nur den Schlüssel. Unvollständige oder doppelte Zeilen werden beim Übernehmen als Warnung im Meldungsfenster gemeldet.
 Sperrzeit                           | Sekunden, in denen ein erneuter Klick ohne Argumente das Zielskript nicht startet (ab dem letzten Lauf des Skripts, ein Lauf per Timer zählt mit). 0 = keine Sperre.
 
 Beispiel wie im Webhook-Skript von WwxTileVisu:
@@ -84,7 +86,8 @@ Schlüssel   | Parameter | Erlaubte Werte
 ----------- | --------- | --------------
 wetter      |           |
 meldungen   | filter    | 0, 1, 2
-heizung     | temp      | 18, 19, 20, 21, 22
+heizung     | temp      | 18-24
+suche       | text      | *
 
 Im Zielskript:
 
@@ -96,12 +99,32 @@ if ($key === 'heizung') {
     // … Gerät schalten
 }
 // Inhalt neu aufbauen und an die Kachel schicken
-IPS_RequestAction(12345, 'Content', '<div class="wwx-bar">…</div>');
+WWXVT_SetContent(12345, '<div class="wwx-bar">…</div>');
 ```
 
 Antwort an `wwx.js`: `ok` (Fehler färbt den Knopf in der Fehlerfarbe, Meldung als Tooltip), `skipped` (Sperrzeit), `message`.
 
-Die Verbindung zur Zentrale wird wie bei Geräten über „Gateway ändern“ eingestellt. Ohne aktive Zentrale zeigt die Kachel einen Hinweis.
+Bricht das Zielskript mit einem Fehler ab, meldet die Kachel „Skriptfehler“ (Ausgabe im Debug und als Warnung im Meldungsfenster). Eine eigene Meldung am Knopf geht über eine Exception:
+
+```php
+if (!$online) {
+    throw new Exception('Gerät offline'); // erscheint als Tooltip am Knopf
+}
+```
+
+> 📂 Objekte öffnen ...
+
+Name                                | Beschreibung
+------------------------------------|--------------------------------------------
+Objekte                             | Zuordnung Schlüssel → Objekt (Variable, Instanz, Kategorie …). Ein Element mit `data-open="schluessel"` öffnet das Objekt als maximierte Kachel. Das Objekt muss von der Startkategorie der Visualisierung aus erreichbar sein.
+
+Die Kachel gibt die Zuordnung als `wwx.objects` an `wwx.js` weiter, im Inhalt stehen nur die Schlüssel. Schlüssel ohne Objekt sind in der Kachel gesperrt (mit Hinweis).
+
+```html
+<span class="wwx-btn" data-open="programm">Schnell/Mix</span>
+```
+
+Die Verbindung zur Zentrale wird wie bei Geräten über „Gateway ändern“ eingestellt. Ohne aktive Zentrale zeigt die Kachel einen Hinweis und die Instanz einen Fehlerstatus. Ebenso meldet die Instanz ein eingetragenes Zielskript, das es nicht mehr gibt.
 
 _Aktionsbereich:_
 
@@ -109,7 +132,7 @@ _Aktionsbereich:_
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Skript aus Vorlage anlegen          | Legt das Inhaltsskript (Ident `Content`) versteckt unter der Instanz an und führt es einmal aus (nur bei Quelle _Skript_). Die Vorlage zeigt Symcon-Version und Laufzeit mit Aktualisieren-Knopf. Der Schlüssel `refresh` dafür wird in die Schlüssel-Liste eingetragen und muss nur noch übernommen werden.
+Skript aus Vorlage anlegen          | Legt das Inhaltsskript (Ident `Content`) versteckt unter der Instanz an (nur bei Quelle _Skript_). Die Vorlage zeigt Symcon-Version und Laufzeit mit Aktualisieren-Knopf. Der Schlüssel `refresh` dafür wird in die Schlüssel-Liste eingetragen; mit _Übernehmen_ wird er gespeichert und der Inhalt einmal aufgebaut. Ist `refresh` schon eingetragen, baut das Skript den Inhalt sofort auf.
 Zentrale abfragen                   | Zeigt, welche Zentrale die Kachel nutzt und welche Version von `wwx.js` sie unter welcher Adresse liefert
 
 ### 5. Statusvariablen
@@ -130,13 +153,25 @@ Die Kachel zeigt den Inhalt aus Skript oder HTML-Variable mit den Stilen von Wwx
 
 ### 8. Befehlsreferenz
 
-Das Modul stellt keine direkten Funktionsaufrufe zur Verfügung.
+```php
+void WWXVT_SetContent(int $InstanzID, string $Content);
+```
+
+Setzt den Inhalt der Kachel (nur bei Quelle _Skript_). `$Content` ist reiner Inhalt oder ein vollständiges Dokument. Offene Kacheln zeigen ihn sofort, die Kachel merkt ihn sich auch über einen Neustart.
 
 ### 9. Versionshistorie
 
 v1.0.20261210
 
 * _NEU_: Initialversion
+
+## Danksagung
+
+Ich möchte mich für die Unterstützung bei der Entwicklung dieser Bibliothek bedanken bei ...
+
+* _[bumaas](https://github.com/bumaas)_ : für die gemeinsame Entwicklung des Konzepts der Modul-Kachel sowie für die ausführlichen Tests, Code-Reviews und die wertvollen Rückmeldungen aus Sicht von Bediener und KI 👍
+
+Vielen Dank!
 
 ## Entwickler
 

@@ -12,7 +12,7 @@
  * @copyright     2026 Heiko Wilknitz
  * @link          https://wilkware.de
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
- * @version       1.14.20261210
+ * @version       1.15.20261210
  * 
  */
 
@@ -1138,6 +1138,192 @@ body:has(> .wwx-scroll) {
 }
 
 /**
+ * Slider (since v1.15): native range with steps, sent on release (see wwx.js)
+ * <div class="wwx-slide" data-refresh="oven" data-name="temp" data-unit=" °C">
+ *   <span class="wwx-btn" data-step="-1">&minus;</span>        optional, fine steps
+ *   <input type="range" min="50" max="275" step="5" value="180">
+ *   <span class="wwx-btn" data-step="1">+</span>               optional
+ *   <b>180 °C</b>                                              optional, value while dragging
+ * </div>
+ * The input snaps to 'step'; wwx.js shows the value while dragging and sets the fill (--wwx-slide-at).
+ * 'ticks' = a mark per step (only up to 40 steps), color like wwx-progress: accent, palette color or role,
+ * own color via --wwx-slide-fill. States on the box: disabled, busy (value dimmed), error (value in the error color).
+ */
+.wwx-slide {
+    --wwx-slide-thumb: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 140px;
+}
+
+.wwx-form > div > .wwx-slide {
+    flex: 1 1 160px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    max-width: 360px;
+}
+
+.wwx-slide.green {
+    --wwx-slide-fill: var(--wwx-green);
+}
+
+.wwx-slide.blue {
+    --wwx-slide-fill: var(--wwx-blue);
+}
+
+.wwx-slide.yellow {
+    --wwx-slide-fill: var(--wwx-yellow);
+}
+
+.wwx-slide.orange {
+    --wwx-slide-fill: var(--wwx-orange);
+}
+
+.wwx-slide.red {
+    --wwx-slide-fill: var(--wwx-red);
+}
+
+.wwx-slide.violet {
+    --wwx-slide-fill: var(--wwx-violet);
+}
+
+.wwx-slide.gray {
+    --wwx-slide-fill: var(--wwx-gray);
+}
+
+.wwx-slide.is-all {
+    --wwx-slide-fill: var(--wwx-all);
+}
+
+.wwx-slide.is-error {
+    --wwx-slide-fill: var(--wwx-error);
+}
+
+.wwx-slide.is-event {
+    --wwx-slide-fill: var(--wwx-event);
+}
+
+.wwx-slide.is-warning {
+    --wwx-slide-fill: var(--wwx-warning);
+}
+
+.wwx-slide.is-info {
+    --wwx-slide-fill: var(--wwx-info);
+}
+
+.wwx-slide.is-ok {
+    --wwx-slide-fill: var(--wwx-ok);
+}
+
+.wwx-slide.is-neutral {
+    --wwx-slide-fill: var(--wwx-neutral);
+}
+
+.wwx-slide > input[type="range"] {
+    flex: 1 1 auto;
+    min-width: 60px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y; /* horizontal drag moves the thumb, vertical drag still scrolls the tile */
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.wwx-slide > input[type="range"]:focus {
+    outline: none;
+}
+
+/* track: fill up to the value, ticks (optional) where the thumb center can stop */
+.wwx-slide > input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background:
+        var(--wwx-slide-tickbg, linear-gradient(transparent, transparent)),
+        linear-gradient(to right, var(--wwx-slide-fill, var(--accent-color)) var(--wwx-slide-at, 0%), rgb(from var(--content-color) r g b / 12%) var(--wwx-slide-at, 0%));
+}
+
+.wwx-slide > input[type="range"]::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background:
+        var(--wwx-slide-tickbg, linear-gradient(transparent, transparent)),
+        linear-gradient(to right, var(--wwx-slide-fill, var(--accent-color)) var(--wwx-slide-at, 0%), rgb(from var(--content-color) r g b / 12%) var(--wwx-slide-at, 0%));
+}
+
+/* ticks: one per step from the first to the last stop of the thumb center (period from wwx.js), plus the last one */
+.wwx-slide.ticks {
+    --wwx-slide-tick: rgb(from var(--content-color) r g b / 35%);
+    --wwx-slide-tickbg:
+        repeating-linear-gradient(to right, var(--wwx-slide-tick) 0 2px, transparent 2px var(--wwx-slide-ticks, 100%)) calc(var(--wwx-slide-thumb) / 2 - 1px) 0 / calc(100% - var(--wwx-slide-thumb)) 100% no-repeat,
+        linear-gradient(var(--wwx-slide-tick), var(--wwx-slide-tick)) right calc(var(--wwx-slide-thumb) / 2 - 1px) top 0 / 2px 100% no-repeat;
+}
+
+/* thumb: big enough for a finger, ring in the card color so it stands out on the fill */
+.wwx-slide > input[type="range"]::-webkit-slider-thumb {
+    width: var(--wwx-slide-thumb);
+    height: var(--wwx-slide-thumb);
+    margin-top: calc(3px - var(--wwx-slide-thumb) / 2);
+    border: 3px solid var(--card-color);
+    border-radius: 50%;
+    box-sizing: border-box;
+    background-color: var(--wwx-slide-fill, var(--accent-color));
+    box-shadow: 0 0 0 1px rgb(from var(--content-color) r g b / 25%);
+    transition: transform .15s;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.wwx-slide > input[type="range"]::-moz-range-thumb {
+    width: var(--wwx-slide-thumb);
+    height: var(--wwx-slide-thumb);
+    border: 3px solid var(--card-color);
+    border-radius: 50%;
+    box-sizing: border-box;
+    background-color: var(--wwx-slide-fill, var(--accent-color));
+    box-shadow: 0 0 0 1px rgb(from var(--content-color) r g b / 25%);
+    transition: transform .15s;
+}
+
+.wwx-slide > input[type="range"]:active::-webkit-slider-thumb,
+.wwx-slide > input[type="range"]:focus-visible::-webkit-slider-thumb {
+    transform: scale(1.2);
+}
+
+.wwx-slide > input[type="range"]:active::-moz-range-thumb,
+.wwx-slide > input[type="range"]:focus-visible::-moz-range-thumb {
+    transform: scale(1.2);
+}
+
+/* value: fixed width with tabular digits, so the slider does not jump while dragging */
+.wwx-slide > b {
+    min-width: var(--wwx-slide-value, 4.5em);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+    transition: opacity .2s;
+}
+
+.wwx-slide.busy > b {
+    opacity: .6;
+}
+
+.wwx-slide.error > b {
+    color: var(--wwx-error);
+}
+
+.wwx-slide.disabled,
+.wwx-slide:has(> input:disabled) {
+    opacity: .3;
+    pointer-events: none;
+}
+
+/**
  * Browser filter (since v1.7, see wwx.js): filter badges in a '.wwx-pick[data-filter]',
  * optional search field, hidden rows/lists get 'wwx-hide'.
  * <input class="wwx-search" type="search" data-filter="key" placeholder="Suchen …">
@@ -1585,6 +1771,190 @@ th.wwx-timeline-col {
     margin-right: 4px;
     border-radius: 2px;
     background-color: var(--wwx-timeline-color, rgb(from var(--content-color) r g b / 55%));
+}
+
+/**
+ * Progress bar (since v1.15): filled bar with the text inside, e.g. the program of a washing machine
+ * <div class="wwx-progress" style="--wwx-progress-value: 98%"><span>Noch 0:01 h</span><b>98 %</b></div>
+ * Value in percent, written with a dot and '%'; values outside 0 … 100 % stay at the edge.
+ * <span> on the left (normal), <b> on the right (bold), both optional; the text is drawn twice,
+ * split at the edge of the fill: on the fill in the color that is readable there, beside it in the content color.
+ * Fill: accent color, a palette color (green …) or a role (is-ok …).
+ * off = device switched off (fill gray, --disabled-color of the visu), novalue = no reading (empty, text dimmed).
+ * Own colors per element: --wwx-progress-fill (fill), --wwx-progress-text (text on the fill).
+ */
+.wwx-progress {
+    --wwx-progress-at: clamp(0%, var(--wwx-progress-value, 0%), 100%);
+    --wwx-progress-text: var(--on-accent-color, oklch(from var(--accent-color) clamp(.25, (var(--wwx-contrast-l, .72) - l) * 1000, 1) 0 0));
+    position: relative;
+    box-sizing: border-box;
+    min-width: 60px;
+    height: 22px;
+    margin: 4px 0;
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 22px;
+    white-space: nowrap;
+    background-color: rgb(from var(--content-color) r g b / 10%);
+    background-image: linear-gradient(to right, var(--wwx-progress-fill, var(--accent-color)) var(--wwx-progress-at), transparent var(--wwx-progress-at));
+}
+
+.wwx-progress.green {
+    --wwx-progress-fill: var(--wwx-green);
+}
+
+.wwx-progress.blue {
+    --wwx-progress-fill: var(--wwx-blue);
+}
+
+.wwx-progress.yellow {
+    --wwx-progress-fill: var(--wwx-yellow);
+}
+
+.wwx-progress.orange {
+    --wwx-progress-fill: var(--wwx-orange);
+}
+
+.wwx-progress.red {
+    --wwx-progress-fill: var(--wwx-red);
+}
+
+.wwx-progress.violet {
+    --wwx-progress-fill: var(--wwx-violet);
+}
+
+.wwx-progress.gray {
+    --wwx-progress-fill: var(--wwx-gray);
+}
+
+.wwx-progress.is-all {
+    --wwx-progress-fill: var(--wwx-all);
+}
+
+.wwx-progress.is-error {
+    --wwx-progress-fill: var(--wwx-error);
+}
+
+.wwx-progress.is-event {
+    --wwx-progress-fill: var(--wwx-event);
+}
+
+.wwx-progress.is-warning {
+    --wwx-progress-fill: var(--wwx-warning);
+}
+
+.wwx-progress.is-info {
+    --wwx-progress-fill: var(--wwx-info);
+}
+
+.wwx-progress.is-ok {
+    --wwx-progress-fill: var(--wwx-ok);
+}
+
+.wwx-progress.is-neutral {
+    --wwx-progress-fill: var(--wwx-neutral);
+}
+
+/* text on a palette or role color: dark on light colors, white on dark ones (see 'Readability') */
+.wwx-progress:is(.green, .blue, .yellow, .orange, .red, .violet, .gray, .is-all, .is-error, .is-event, .is-warning, .is-info, .is-ok, .is-neutral) {
+    --wwx-progress-text: oklch(from var(--wwx-progress-fill) clamp(.25, (var(--wwx-contrast-l, .72) - l) * 1000, 1) 0 0);
+}
+
+.wwx-progress.off {
+    --wwx-progress-fill: var(--disabled-color, rgb(from var(--content-color) r g b / 25%));
+    --wwx-progress-text: var(--content-color);
+}
+
+.wwx-progress.novalue {
+    --wwx-progress-at: 0%;
+}
+
+/* both texts span the whole bar, so the split of the gradient lies exactly at the edge of the fill */
+.wwx-progress > span,
+.wwx-progress > b {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    padding: 0 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--content-color);
+}
+
+.wwx-progress > span {
+    padding-right: 56px; /* room for the value on the right */
+    font-weight: 400;
+    text-align: left;
+}
+
+.wwx-progress > span:only-child {
+    padding-right: 8px;
+}
+
+.wwx-progress > b {
+    font-weight: 600;
+    text-align: right;
+}
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    .wwx-progress > span,
+    .wwx-progress > b {
+        color: transparent;
+        background-image: linear-gradient(to right, var(--wwx-progress-text) var(--wwx-progress-at), var(--content-color) var(--wwx-progress-at));
+        -webkit-background-clip: text;
+        background-clip: text;
+    }
+}
+
+.wwx-progress.novalue > span,
+.wwx-progress.novalue > b {
+    opacity: .55;
+}
+
+/**
+ * Device (since v1.15): picture of a device on the left, content on the right, a thin line in between
+ * <div class="wwx-device"><img src="/user/washer-on.png" alt=""><div> … wwx-form, wwx-progress … </div></div>
+ * The server chooses the picture by the state (src), off = device switched off (picture gray and dimmed),
+ * so one picture per device is often enough. Width of the picture via --wwx-device-size (default 72px).
+ * On narrow tiles (below 280px) the picture moves above the content.
+ */
+.wwx-device {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.wwx-device > img,
+.wwx-device > svg {
+    flex: 0 0 var(--wwx-device-size, 72px);
+    width: var(--wwx-device-size, 72px);
+    height: auto;
+    object-fit: contain;
+    transition: filter .3s, opacity .3s;
+}
+
+.wwx-device > div {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 12px;
+    border-left: 1px solid rgb(from var(--content-color) r g b / 15%);
+}
+
+.wwx-device.off > img,
+.wwx-device.off > svg {
+    filter: grayscale(1);
+    opacity: .45;
+}
+
+@container (max-width: 280px) {
+    .wwx-device > div {
+        flex-basis: 100%;
+        padding-left: 0;
+        border-left: 0;
+    }
 }
 
 /**

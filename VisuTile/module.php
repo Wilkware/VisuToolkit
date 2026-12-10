@@ -35,20 +35,23 @@ class VisuTile extends IPSModuleStrict
     /** Module ID of the central instance (Visu Core) */
     private const CORE_MODULE_ID = '{C0B877FD-7401-CC8A-068A-14DD88B619F5}';
 
-    /** Content source: a script sends the content via IPS_RequestAction($tile, 'Content', $html) */
+    /** Content source: a script sends the content via WWXVT_SetContent($tile, $html) */
     private const SOURCE_SCRIPT = 0;
 
     /** Content source: an existing HTML variable */
     private const SOURCE_VARIABLE = 1;
-
-    /** Ident of the action for the content (source script) */
-    private const CONTENT_IDENT = 'Content';
 
     /** Ident of the action for clicks from the tile (wwx.send) */
     private const CLICK_IDENT = 'Click';
 
     /** Ident of the content script created from the template below the instance */
     private const SCRIPT_IDENT = 'Content';
+
+    /** Full screen shows the HTML content */
+    private const FULLSCREEN_HTML = 0;
+
+    /** Full screen shows the list of the visible child objects (as for an instance without HTML-SDK) */
+    private const FULLSCREEN_LIST = 1;
 
     /** Instance status: no existing variable selected */
     private const STATUS_NO_VARIABLE = 104;
@@ -58,6 +61,9 @@ class VisuTile extends IPSModuleStrict
 
     /** Instance status: no active central instance */
     private const STATUS_NO_CORE = 202;
+
+    /** Instance status: the selected target script does not exist */
+    private const STATUS_NO_SCRIPT = 203;
 
     // -------------------------------------------------------------------------
     // Methods
@@ -83,11 +89,17 @@ class VisuTile extends IPSModuleStrict
         $this->RegisterPropertyString('Keys', '[]');
         $this->RegisterPropertyInteger('LockTime', 30);
 
+        // Open objects: key (data-open) => object ID, passed to the tile as wwx.objects
+        $this->RegisterPropertyString('Objects', '[]');
+
+        // Full screen: HTML content or list of the child objects
+        $this->RegisterPropertyInteger('Fullscreen', self::FULLSCREEN_HTML);
+
         // Last content sent by the script (source script), kept across restarts
         $this->RegisterAttributeString('Content', '');
 
-        // HTML in the tile, also in full screen (2 = since Symcon 9.1; with 1 the maximized tile stays empty)
-        $this->SetVisualizationType(2);
+        // HTML in the tile, also in full screen (2 = since Symcon 9.1)
+        $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN);
     }
 
     /**
@@ -128,14 +140,12 @@ class VisuTile extends IPSModuleStrict
 
         // Content
         $source = $this->ReadPropertyInteger('Source');
-        $this->ModifyFormElement($form['elements'], 'SourceVariable', function (array &$element) use ($source): void
-        {
-            $element['visible'] = ($source === self::SOURCE_VARIABLE);
-        });
-        $this->ModifyFormElement($form['actions'], 'TemplateButton', function (array &$element) use ($source): void
-        {
-            $element['enabled'] = ($source === self::SOURCE_SCRIPT);
-        });
+        foreach (['SourceVariable' => self::SOURCE_VARIABLE, 'HintVariable' => self::SOURCE_VARIABLE, 'HintScript' => self::SOURCE_SCRIPT] as $name => $visible) {
+            $this->ModifyFormElement($form['elements'], $name, function (array &$element) use ($source, $visible): void
+            {
+                $element['visible'] = ($source === $visible);
+            });
+        }
 
         // Clicks: the console translates captions only, so translate the suffix here
         $suffix = $this->Translate('seconds');
@@ -177,6 +187,9 @@ class VisuTile extends IPSModuleStrict
             $this->UnregisterReference($reference);
         }
 
+        // Full screen: HTML (type 2) or the list of the visible child objects (type 1, HTML only in the tile)
+        $this->SetVisualizationType(($this->ReadPropertyInteger('Fullscreen') === self::FULLSCREEN_LIST) ? INSTANCE_VISUALIZATION_TYPE_HTML : INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN);
+
         // Other instances are not accessible before the kernel has started -> wait for it
         if (IPS_GetKernelRunlevel() !== KR_READY) {
             $this->RegisterMessage(0, IPS_KERNELSTARTED);
@@ -211,12 +224,28 @@ class VisuTile extends IPSModuleStrict
         if (($script > 1) && IPS_ScriptExists($script)) {
             $this->RegisterReference($script);
         }
+        $this->CheckKeys();
+
+        // Objects opened from the tile
+        foreach ($this->GetObjects() as $object) {
+            $this->RegisterReference($object);
+        }
 
         // Set status
-        $this->SetStatus($this->HasActiveParent() ? 102 : self::STATUS_NO_CORE);
+        if (!$this->HasActiveParent()) {
+            $this->SetStatus(self::STATUS_NO_CORE);
+        } elseif (($script > 1) && !IPS_ScriptExists($script)) {
+            $this->LogMessage(sprintf('Target script #%d does not exist.', $script), KL_WARNING);
+            $this->SetStatus(self::STATUS_NO_SCRIPT);
+        } else {
+            $this->SetStatus(102);
+        }
 
         // Open tiles load the new configuration
         $this->ReloadTiles();
+
+        // Content script from the template: build the first content once the keys are applied
+        $this->RunContentScript(true);
     }
 
     /**
@@ -266,17 +295,15 @@ class VisuTile extends IPSModuleStrict
      */
     public function RequestAction(string $ident, mixed $value): void
     {
-        $this->LogDebug(__FUNCTION__, $ident . ' => ' . (($ident === self::CONTENT_IDENT) ? strlen((string) $value) . ' bytes' : $this->Stringify($value)));
+        $this->LogDebug(__FUNCTION__, $ident . ' => ' . $this->Stringify($value));
         switch ($ident) {
-            case self::CONTENT_IDENT:
-                $this->SetContent((string) $value);
-                return;
             case self::CLICK_IDENT:
                 $this->ProcessClick((string) $value);
                 return;
             case 'Source':
                 $this->UpdateFormField('SourceVariable', 'visible', (int) $value === self::SOURCE_VARIABLE);
-                $this->UpdateFormField('TemplateButton', 'enabled', (int) $value === self::SOURCE_SCRIPT);
+                $this->UpdateFormField('HintVariable', 'visible', (int) $value === self::SOURCE_VARIABLE);
+                $this->UpdateFormField('HintScript', 'visible', (int) $value === self::SOURCE_SCRIPT);
                 return;
             case 'CreateScript':
                 $this->EchoMessage($this->CreateScript());
@@ -288,9 +315,34 @@ class VisuTile extends IPSModuleStrict
                     : sprintf($this->Translate('Central instance #%d delivers wwx.js version %s: %s'), IPS_GetInstance($this->InstanceID)['ConnectionID'], $assets['Version'], $assets['Url']));
                 return;
             default:
-                $this->LogDebug(__FUNCTION__, 'Invalid ident: ' . $ident);
-                return;
+                throw new Exception('Invalid ident: ' . $ident);
         }
+    }
+
+    /**
+     * Sets the content of the tile (source script) and passes it on to the open tiles.
+     *
+     * A module function instead of an action: the visualization can call RequestAction of the tile, but not this
+     * function, so only scripts can change the content.
+     *
+     * WWXVT_SetContent(int $InstanceID, string $Content);
+     *
+     * @param string $Content Content (plain body content or a complete document)
+     *
+     * @return void
+     */
+    public function SetContent(string $Content): void
+    {
+        $this->LogDebug(__FUNCTION__, strlen($Content) . ' bytes');
+        if ($this->ReadPropertyInteger('Source') !== self::SOURCE_SCRIPT) {
+            $this->LogMessage('Content ignored, the tile shows an existing variable.', KL_WARNING);
+            return;
+        }
+        if ($Content === $this->ReadAttributeString('Content')) {
+            return;
+        }
+        $this->WriteAttributeString('Content', $Content);
+        $this->SendContent($Content);
     }
 
     /**
@@ -328,9 +380,17 @@ class VisuTile extends IPSModuleStrict
             $wwx = '';
             $body = '<p style="padding:1em;text-align:center;opacity:.7">' . htmlspecialchars($this->Translate('No active central instance (Visu Core).')) . '</p>';
         } else {
-            // Color settings of the central instance before wwx.js (html:root wins over :root of wwx.css)
-            $wwx = (($assets['Style'] !== '') ? '<style>' . str_replace('<', '', $assets['Style']) . '</style>' : '')
-                . '<script src="' . htmlspecialchars($assets['Url']) . '"></script>';
+            $wwx = '<script src="' . htmlspecialchars($assets['Url']) . '"></script>';
+            // Color settings of the central instance: appended to the head right after wwx.js has appended wwx.css,
+            // so they win over wwx.css, while styles of the content (later in the document) win over them
+            if ($assets['Style'] !== '') {
+                $wwx .= '<script>(function(){var s=document.createElement("style");s.textContent=' . json_encode($assets['Style'], JSON_HEX_TAG | JSON_HEX_AMP) . ';document.head.appendChild(s);})();</script>';
+            }
+            // Mapping for data-open, read by wwx.js when the document is loaded
+            $objects = $this->GetObjects();
+            if ($objects !== []) {
+                $wwx .= '<script>if(window.wwx){wwx.objects=' . json_encode($objects, JSON_FORCE_OBJECT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';}</script>';
+            }
         }
 
         $config = (string) json_encode(['head' => md5($head)]);
@@ -429,7 +489,7 @@ class VisuTile extends IPSModuleStrict
             if (!isset($values[$name])) {
                 continue;
             }
-            if (!is_string($values[$name]) || !in_array($values[$name], $allowed, true)) {
+            if (!is_string($values[$name]) || !$this->IsAllowedValue($values[$name], $allowed)) {
                 return ['ok' => false, 'skipped' => false, 'message' => $this->Translate('Invalid value')];
             }
             $args[$name] = $values[$name];
@@ -438,8 +498,36 @@ class VisuTile extends IPSModuleStrict
         if (($args === []) && ($lock > 0) && ((time() - IPS_GetScript($script)['ScriptExecuted']) < $lock)) {
             return ['ok' => true, 'skipped' => true, 'message' => $this->Translate('Just updated')];
         }
-        IPS_RunScriptWaitEx($script, ['KEY' => $key, 'ARGS' => (string) json_encode($args)]);
+        $output = (string) IPS_RunScriptWaitEx($script, ['KEY' => $key, 'ARGS' => (string) json_encode($args)]);
+        $error = $this->GetScriptError($output);
+        if ($error !== null) {
+            $this->LogDebug(__FUNCTION__, 'Output of the target script: ' . $output);
+            $this->LogMessage(sprintf('Target script #%d failed: %s', $script, $error), KL_WARNING);
+            return ['ok' => false, 'skipped' => false, 'message' => $error];
+        }
         return ['ok' => true, 'skipped' => false, 'message' => $this->Translate('Updated')];
+    }
+
+    /**
+     * Checks the output of the target script for a fatal error.
+     *
+     * An uncaught exception (e.g. throw new Exception('Device offline')) passes its message on to the tile,
+     * every other fatal or parse error gives a general message. Output and warnings count as success.
+     *
+     * @param string $output Output of the script
+     *
+     * @return string|null Message for the tile, or null if the script ran without a fatal error
+     */
+    private function GetScriptError(string $output): ?string
+    {
+        $text = html_entity_decode(strip_tags($output), ENT_QUOTES);
+        if (!preg_match('/\b(Fatal error|Parse error)\b/i', $text)) {
+            return null;
+        }
+        if (preg_match('/Uncaught\s+[\w\\\\]+:\s*(.+?)\s+in\s+\S+:\d+/s', $text, $match) && (trim($match[1]) !== '')) {
+            return mb_substr(trim($match[1]), 0, 200);
+        }
+        return $this->Translate('Script error');
     }
 
     /**
@@ -480,19 +568,104 @@ class VisuTile extends IPSModuleStrict
         IPS_SetParent($script, $this->InstanceID);
         IPS_SetIdent($script, self::SCRIPT_IDENT);
         IPS_SetName($script, $this->Translate('Content'));
-        // Visible children would appear as an additional table in the full screen tile
+        // Visible children would appear in the list of the full screen tile
         IPS_SetHidden($script, true);
         IPS_SetScriptContent($script, $template);
-        IPS_RunScript($script);
 
-        // Add the key of the refresh button to the list in the form only; the user applies it (no IPS_SetProperty)
+        // The key of the refresh button must be applied before the script runs, otherwise ↻ fails at first
+        if (isset($this->GetKeys()['refresh'])) {
+            $this->RunContentScript(false);
+            return $this->Translate('The content script has been created below the instance and builds the content now.');
+        }
+        // Add the key to the list in the form only; the user applies it (no IPS_SetProperty), then ApplyChanges runs the script
         $rows = json_decode($this->ReadPropertyString('Keys'), true);
         $rows = is_array($rows) ? $rows : [];
-        if (!in_array('refresh', array_map(fn ($row): string => trim((string) ($row['Key'] ?? '')), $rows), true)) {
-            $rows[] = ['Key' => 'refresh', 'Parameter' => '', 'Values' => ''];
-            $this->UpdateFormField('Keys', 'values', (string) json_encode($rows));
+        $rows[] = ['Key' => 'refresh', 'Parameter' => '', 'Values' => ''];
+        $this->UpdateFormField('Keys', 'values', (string) json_encode($rows));
+        return $this->Translate('The content script has been created below the instance and the key "refresh" has been added to the list of keys. Apply the changes to build the content.');
+    }
+
+    /**
+     * Runs the content script below the instance (source script).
+     *
+     * @param bool $first Only if the tile has no content yet (first content after creating the script)
+     *
+     * @return void
+     */
+    private function RunContentScript(bool $first): void
+    {
+        if (($this->ReadPropertyInteger('Source') !== self::SOURCE_SCRIPT) || ($first && ($this->ReadAttributeString('Content') !== ''))) {
+            return;
         }
-        return $this->Translate('The content script has been created below the instance. The key "refresh" of the refresh button has been added to the list of keys, please apply the changes.');
+        $script = @IPS_GetObjectIDByIdent(self::SCRIPT_IDENT, $this->InstanceID);
+        if (is_int($script) && IPS_ScriptExists($script)) {
+            $this->LogDebug(__FUNCTION__, 'Run content script #' . $script);
+            IPS_RunScript($script);
+        }
+    }
+
+    /**
+     * Checks whether a value is allowed: an entry of the list, a number in a range like 1-99, or anything with '*'.
+     *
+     * @param string       $value   Value of the click
+     * @param list<string> $allowed Allowed values of the key list
+     *
+     * @return bool True if the value is allowed
+     */
+    private function IsAllowedValue(string $value, array $allowed): bool
+    {
+        foreach ($allowed as $entry) {
+            if (($entry === '*') || ($entry === $value)) {
+                return true;
+            }
+            if (preg_match('/^(-?\d+)\s*-\s*(-?\d+)$/', $entry, $range) && preg_match('/^-?\d+$/', $value)
+                && ((int) $value >= (int) $range[1]) && ((int) $value <= (int) $range[2])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports rows of the key list and the object list that are ignored or reject every value.
+     *
+     * @return void
+     */
+    private function CheckKeys(): void
+    {
+        $rows = json_decode($this->ReadPropertyString('Keys'), true);
+        $seen = [];
+        foreach (is_array($rows) ? $rows : [] as $index => $row) {
+            $key = trim((string) ($row['Key'] ?? ''));
+            $parameter = trim((string) ($row['Parameter'] ?? ''));
+            $values = trim((string) ($row['Values'] ?? ''));
+            $line = (int) $index + 1;
+            if ($key === '') {
+                $this->LogMessage(sprintf('Keys, row %d: no key, the row is ignored.', $line), KL_WARNING);
+                continue;
+            }
+            if (isset($seen[$key . '|' . $parameter])) {
+                $this->LogMessage(sprintf('Keys, row %d: %s %s is listed twice, the last row applies.', $line, $key, $parameter), KL_WARNING);
+            }
+            $seen[$key . '|' . $parameter] = true;
+            if (($parameter === '') && ($values !== '')) {
+                $this->LogMessage(sprintf('Keys, row %d: values without parameter are ignored (key %s).', $line, $key), KL_WARNING);
+            } elseif (($parameter !== '') && ($values === '')) {
+                $this->LogMessage(sprintf('Keys, row %d: parameter %s of key %s has no allowed values, every value is rejected (use * for any value).', $line, $parameter, $key), KL_WARNING);
+            }
+            foreach (array_map('trim', explode(',', $values)) as $entry) {
+                if (preg_match('/^(-?\d+)\s*-\s*(-?\d+)$/', $entry, $range) && ((int) $range[1] > (int) $range[2])) {
+                    $this->LogMessage(sprintf('Keys, row %d: range %s is empty (start greater than end).', $line, $entry), KL_WARNING);
+                }
+            }
+        }
+        $objects = json_decode($this->ReadPropertyString('Objects'), true);
+        foreach (is_array($objects) ? $objects : [] as $index => $row) {
+            $object = (int) ($row['Object'] ?? 0);
+            if ((trim((string) ($row['Key'] ?? '')) === '') || ($object <= 1) || !IPS_ObjectExists($object)) {
+                $this->LogMessage(sprintf('Objects, row %d: key or object missing, the row is ignored.', (int) $index + 1), KL_WARNING);
+            }
+        }
     }
 
     /**
@@ -522,23 +695,24 @@ class VisuTile extends IPSModuleStrict
     }
 
     /**
-     * Stores the content sent by the script and passes it on to the open tiles.
+     * Returns the object list of the form as key => object ID, for data-open in the tile.
      *
-     * @param string $html Content (plain body content or a complete document)
+     * Rows without key or with a missing object are skipped; for a key used twice the last row wins.
      *
-     * @return void
+     * @return array<string,int> Objects by key
      */
-    private function SetContent(string $html): void
+    private function GetObjects(): array
     {
-        if ($this->ReadPropertyInteger('Source') !== self::SOURCE_SCRIPT) {
-            $this->LogMessage('Content ignored, the tile shows an existing variable.', KL_WARNING);
-            return;
+        $rows = json_decode($this->ReadPropertyString('Objects'), true);
+        $objects = [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $key = trim((string) ($row['Key'] ?? ''));
+            $object = (int) ($row['Object'] ?? 0);
+            if (($key !== '') && ($object > 1) && IPS_ObjectExists($object)) {
+                $objects[$key] = $object;
+            }
         }
-        if ($html === $this->ReadAttributeString('Content')) {
-            return;
-        }
-        $this->WriteAttributeString('Content', $html);
-        $this->SendContent($html);
+        return $objects;
     }
 
     /**

@@ -20,7 +20,7 @@
                         },
                         {
                             "type": "Label",
-                            "caption": "Central instance of the Visu Toolkit: delivers wwx.js and wwx.css to the module tiles and keeps them up to date."
+                            "caption": "Provides the tiles with the toolkit (look and operation) and keeps it up to date."
                         }
                     ]
                 }
@@ -28,9 +28,12 @@
         },
         {
             "type": "ExpansionPanel",
-            "caption": "🌐 Delivery ...",
-            "expanded": true,
+            "caption": "🔄 Update ...",
             "items": [
+                {
+                    "type": "Label",
+                    "caption": "New versions of the toolkit are fetched on request or automatically. Larger changes that need a new module version are only reported."
+                },
                 {
                     "type": "RowLayout",
                     "items": [
@@ -51,19 +54,7 @@
                                 },
                                 {
                                     "type": "Label",
-                                    "caption": "Downloaded version",
-                                    "bold": true,
-                                    "width": "170px"
-                                },
-                                {
-                                    "type": "Label",
-                                    "caption": "Address",
-                                    "bold": true,
-                                    "width": "170px"
-                                },
-                                {
-                                    "type": "Label",
-                                    "caption": "Tile URL",
+                                    "caption": "Last result",
                                     "bold": true,
                                     "width": "170px"
                                 }
@@ -84,20 +75,45 @@
                                 },
                                 {
                                     "type": "Label",
-                                    "name": "InfoDownloaded",
-                                    "caption": ""
-                                },
-                                {
-                                    "type": "Label",
-                                    "name": "InfoAddress",
-                                    "caption": ""
-                                },
-                                {
-                                    "type": "Label",
-                                    "name": "InfoUrl",
+                                    "name": "InfoLastResult",
                                     "caption": ""
                                 }
                             ]
+                        }
+                    ]
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "Select",
+                            "name": "UpdateMode",
+                            "caption": "Update",
+                            "width": "420px",
+                            "options": [
+                                {
+                                    "caption": "Manual only",
+                                    "value": 0
+                                },
+                                {
+                                    "caption": "Automatic (latest with the same interface)",
+                                    "value": 1
+                                },
+                                {
+                                    "caption": "Bundled version only",
+                                    "value": 2
+                                }
+                            ],
+                            "onChange": "IPS_RequestAction($id, 'UpdateMode', $UpdateMode);"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "name": "CheckInterval",
+                            "caption": "Check interval",
+                            "suffix": "days",
+                            "minimum": 1,
+                            "maximum": 365,
+                            "width": "120px"
                         }
                     ]
                 }
@@ -109,8 +125,12 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Palette: only adjust the nuance of a color, not its hue (transparent = default of wwx.css).",
+                    "caption": "Palette",
                     "bold": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "Fine-tune the shade of a color, e.g. a slightly darker green, but not blue instead of green. Transparent = standard color."
                 },
                 {
                     "type": "RowLayout",
@@ -173,8 +193,12 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Roles: which color stands for which meaning (classes is-error, is-ok ...). The palette color refers to the palette above, an own color overrides it (transparent = palette color).",
+                    "caption": "Roles",
                     "bold": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "Which color stands for which meaning. The palette color refers to the palette above, an own color takes precedence (transparent = none)."
                 },
                 {
                     "type": "List",
@@ -186,7 +210,7 @@
                         {
                             "caption": "Role",
                             "name": "Role",
-                            "width": "150px",
+                            "width": "130px",
                             "edit": {
                                 "type": "Select",
                                 "enabled": false,
@@ -225,7 +249,7 @@
                         {
                             "caption": "Palette color",
                             "name": "Color",
-                            "width": "250px",
+                            "width": "150px",
                             "edit": {
                                 "type": "Select",
                                 "options": [
@@ -261,12 +285,51 @@
                             }
                         },
                         {
-                            "caption": "Or own color (overrides)",
+                            "caption": "Own color (precedence)",
                             "name": "Custom",
-                            "width": "auto",
+                            "width": "200px",
                             "edit": {
                                 "type": "SelectColor",
                                 "allowTransparent": true
+                            }
+                        },
+                        {
+                            "caption": "Where to see",
+                            "name": "Usage",
+                            "width": "auto",
+                            "edit": {
+                                "type": "Select",
+                                "enabled": false,
+                                "options": [
+                                    {
+                                        "caption": "Filter 'All'",
+                                        "value": "all"
+                                    },
+                                    {
+                                        "caption": "Alarm, failed refresh",
+                                        "value": "error"
+                                    },
+                                    {
+                                        "caption": "Event, 'today'",
+                                        "value": "event"
+                                    },
+                                    {
+                                        "caption": "Warning, value out of range",
+                                        "value": "warning"
+                                    },
+                                    {
+                                        "caption": "Info, task",
+                                        "value": "info"
+                                    },
+                                    {
+                                        "caption": "Success, 'all good'",
+                                        "value": "ok"
+                                    },
+                                    {
+                                        "caption": "User, undetermined",
+                                        "value": "neutral"
+                                    }
+                                ]
                             }
                         }
                     ]
@@ -274,12 +337,17 @@
                 {
                     "type": "CheckBox",
                     "name": "DesignErrorColor",
-                    "caption": "Use the error color of the visualization design for the role error (if the design provides none, the mapping above applies)"
+                    "caption": "Show errors in the error color of the visualization design"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Contrast",
+                    "bold": true
                 },
                 {
                     "type": "HorizontalSlider",
                     "name": "ContrastThreshold",
-                    "caption": "Contrast threshold",
+                    "caption": "Threshold",
                     "minimum": 50,
                     "maximum": 90,
                     "stepSize": 1,
@@ -289,77 +357,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Up to this lightness of a colored area the text is light, above it dark. 72 % is the default of wwx.css, smaller values (e.g. 60 %) increase the contrast on light colors."
-                }
-            ]
-        },
-        {
-            "type": "ExpansionPanel",
-            "caption": "🔄 Update ...",
-            "items": [
-                {
-                    "type": "Label",
-                    "caption": "Newer versions of wwx.js and wwx.css are loaded from the GitHub releases of WwxTileVisu, a new main version (interface) is only reported."
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "Select",
-                            "name": "UpdateMode",
-                            "caption": "Update",
-                            "width": "350px",
-                            "options": [
-                                {
-                                    "caption": "Manual only",
-                                    "value": 0
-                                },
-                                {
-                                    "caption": "Automatic (latest with the same interface)",
-                                    "value": 1
-                                },
-                                {
-                                    "caption": "Bundled version only",
-                                    "value": 2
-                                }
-                            ],
-                            "onChange": "IPS_RequestAction($id, 'UpdateMode', $UpdateMode);"
-                        },
-                        {
-                            "type": "NumberSpinner",
-                            "name": "CheckInterval",
-                            "caption": "Check interval",
-                            "suffix": "days",
-                            "minimum": 1,
-                            "maximum": 365
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "ColumnLayout",
-                            "items": [
-                                {
-                                    "type": "Label",
-                                    "caption": "Last result",
-                                    "bold": true,
-                                    "width": "170px"
-                                }
-                            ]
-                        },
-                        {
-                            "type": "ColumnLayout",
-                            "items": [
-                                {
-                                    "type": "Label",
-                                    "name": "InfoLastResult",
-                                    "caption": ""
-                                }
-                            ]
-                        }
-                    ]
+                    "caption": "Smaller value = more dark text on light colors, easier to read. Standard: 72 %."
                 }
             ]
         }
@@ -368,7 +366,6 @@
         {
             "type": "ExpansionPanel",
             "caption": "🚀 Execute action ...",
-            "expanded": true,
             "items": [
                 {
                     "type": "RowLayout",
@@ -382,7 +379,7 @@
                         {
                             "type": "Button",
                             "name": "UpdateButton",
-                            "caption": "Install update",
+                            "caption": "Install new version",
                             "onClick": "IPS_RequestAction($id, 'InstallUpdate', '');"
                         },
                         {
@@ -409,6 +406,49 @@
                     }
                 ]
             }
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "🔧 Technical details ...",
+            "items": [
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "ColumnLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "caption": "Address",
+                                    "bold": true,
+                                    "width": "170px"
+                                },
+                                {
+                                    "type": "Label",
+                                    "caption": "Tile URL",
+                                    "bold": true,
+                                    "width": "170px"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "ColumnLayout",
+                            "items": [
+                                {
+                                    "type": "Label",
+                                    "name": "InfoAddress",
+                                    "caption": ""
+                                },
+                                {
+                                    "type": "Label",
+                                    "name": "InfoUrl",
+                                    "caption": ""
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
         },
         {
             "type": "ExpansionPanel",

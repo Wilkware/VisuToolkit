@@ -71,15 +71,15 @@ class VisuCore extends IPSModuleStrict
     /** Source of the delivered files: downloaded from GitHub */
     private const SOURCE_GITHUB = 'GitHub';
 
-    /** Palette colors of wwx.css and the property holding the user's nuance (-1 = default of wwx.css) */
+    /** Palette colors of wwx.css: property holding the user's nuance and the default of wwx.css (-1 = default as well) */
     private const PALETTE = [
-        'green'  => 'ColorGreen',
-        'blue'   => 'ColorBlue',
-        'yellow' => 'ColorYellow',
-        'orange' => 'ColorOrange',
-        'red'    => 'ColorRed',
-        'violet' => 'ColorViolet',
-        'gray'   => 'ColorGray',
+        'green'  => ['ColorGreen', 0x58A906],
+        'blue'   => ['ColorBlue', 0x11A0F3],
+        'yellow' => ['ColorYellow', 0xFFC107],
+        'orange' => ['ColorOrange', 0xFF9800],
+        'red'    => ['ColorRed', 0xF35A2C],
+        'violet' => ['ColorViolet', 0x8619E6],
+        'gray'   => ['ColorGray', 0x999A9C],
     ];
 
     /** Roles of wwx.css and their default palette color */
@@ -95,6 +95,13 @@ class VisuCore extends IPSModuleStrict
 
     /** Default contrast threshold of wwx.css in percent (--wwx-contrast-l .72) */
     private const CONTRAST_DEFAULT = 72;
+
+    /** Allowed range of the contrast threshold in percent */
+    private const CONTRAST_MIN = 50;
+    private const CONTRAST_MAX = 90;
+
+    /** Retry after a failed update check (GitHub not reachable, damaged file) in seconds */
+    private const UPDATE_RETRY = 86400;
 
     /** Cache header for requests with the current version (?v=<hash>) */
     private const CACHE_IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -121,12 +128,12 @@ class VisuCore extends IPSModuleStrict
         parent::Create();
 
         // Colors
-        foreach (self::PALETTE as $property) {
-            $this->RegisterPropertyInteger($property, -1);
+        foreach (self::PALETTE as [$property, $default]) {
+            $this->RegisterPropertyInteger($property, $default);
         }
         $roles = [];
         foreach (self::ROLES as $role => $color) {
-            $roles[] = ['Role' => $role, 'Color' => $color, 'Custom' => -1];
+            $roles[] = ['Role' => $role, 'Color' => $color, 'Custom' => -1, 'Usage' => $role];
         }
         $this->RegisterPropertyString('RoleColors', (string) json_encode($roles));
         $this->RegisterPropertyBoolean('DesignErrorColor', false);
@@ -140,11 +147,49 @@ class VisuCore extends IPSModuleStrict
         $this->RegisterAttributeString('AssetHash', '');
         // Files downloaded from GitHub (JSON: Version, Tag, Files as base64)
         $this->RegisterAttributeString('Download', '');
-        // Last update check and result of the last update action (JSON: CheckTime, Time, Text, Args)
+        // Last update check and result of the last update action (JSON: CheckTime, AttemptTime, Time, Text, Args)
         $this->RegisterAttributeString('LastCheck', '');
 
         // Timer for automatic update checks
         $this->RegisterTimer('UpdateCheck', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'TimerCheck\', \'\');');
+    }
+
+    /**
+     * Migrates the stored configuration: shows the palette defaults instead of "transparent"
+     * and adds the usage column to the role list.
+     *
+     * @param string $JSONData Stored configuration and attributes
+     *
+     * @return string Changed persistence or empty string if nothing changed
+     */
+    public function Migrate(string $JSONData): string
+    {
+        //Never delete this line!
+        parent::Migrate($JSONData);
+
+        $data = json_decode($JSONData, true);
+        if (!is_array($data) || !isset($data['configuration']) || !is_array($data['configuration'])) {
+            return '';
+        }
+        $changed = false;
+        foreach (self::PALETTE as [$property, $default]) {
+            if (($data['configuration'][$property] ?? null) === -1) {
+                $data['configuration'][$property] = $default;
+                $changed = true;
+            }
+        }
+        $rows = json_decode((string) ($data['configuration']['RoleColors'] ?? ''), true);
+        if (is_array($rows)) {
+            foreach ($rows as &$row) {
+                if (is_array($row) && isset($row['Role']) && (($row['Usage'] ?? null) !== $row['Role'])) {
+                    $row['Usage'] = $row['Role'];
+                    $changed = true;
+                }
+            }
+            unset($row);
+            $data['configuration']['RoleColors'] = (string) json_encode($rows);
+        }
+        return $changed ? (string) json_encode($data) : '';
     }
 
     /**
@@ -173,10 +218,13 @@ class VisuCore extends IPSModuleStrict
 
         // Delivery and update information (value column of the label tables)
         foreach ($this->GetStatusInfo() as $name => $value) {
-            $this->ModifyFormElement($form['elements'], $name, function (array &$element) use ($value): void
+            $caption = function (array &$element) use ($value): void
             {
                 $element['caption'] = $value;
-            });
+            };
+            if (!$this->ModifyFormElement($form['elements'], $name, $caption)) {
+                $this->ModifyFormElement($form['actions'], $name, $caption);
+            }
         }
 
         // Update
@@ -188,15 +236,15 @@ class VisuCore extends IPSModuleStrict
             $element['enabled'] = ($mode === self::UPDATE_AUTOMATIC);
             $element['suffix'] = $suffix;
         });
-        $confirm = $this->Translate('Really deliver the bundled version again?');
+        $confirm = $this->GetResetConfirm($mode);
         $this->ModifyFormElement($form['actions'], 'ResetButton', function (array &$element) use ($confirm): void
         {
             $element['confirm'] = $confirm;
         });
-        foreach (['CheckButton', 'UpdateButton'] as $button) {
-            $this->ModifyFormElement($form['actions'], $button, function (array &$element) use ($mode): void
+        foreach ($this->GetButtonStates($mode) as $button => $enabled) {
+            $this->ModifyFormElement($form['actions'], $button, function (array &$element) use ($enabled): void
             {
-                $element['enabled'] = ($mode !== self::UPDATE_BUNDLED);
+                $element['enabled'] = $enabled;
             });
         }
 
@@ -248,6 +296,12 @@ class VisuCore extends IPSModuleStrict
 
         // Set status
         $this->SetStatus(102);
+
+        // Settings outside the form limits (e.g. set by a script) are reported and replaced by the default
+        $this->CheckSettings();
+
+        // A downloaded version that is not newer than the bundled one (e.g. after a module update) is obsolete
+        $this->DiscardObsoleteDownload();
 
         // Automatic update checks
         $this->ScheduleUpdateCheck();
@@ -323,8 +377,10 @@ class VisuCore extends IPSModuleStrict
             case 'UpdateMode':
                 $mode = (int) $value;
                 $this->UpdateFormField('CheckInterval', 'enabled', $mode === self::UPDATE_AUTOMATIC);
-                $this->UpdateFormField('CheckButton', 'enabled', $mode !== self::UPDATE_BUNDLED);
-                $this->UpdateFormField('UpdateButton', 'enabled', $mode !== self::UPDATE_BUNDLED);
+                foreach ($this->GetButtonStates($mode) as $button => $enabled) {
+                    $this->UpdateFormField($button, 'enabled', $enabled);
+                }
+                $this->UpdateFormField('ResetButton', 'confirm', $this->GetResetConfirm($mode));
                 return;
             case 'CheckUpdate':
                 $message = $this->RunUpdate(false);
@@ -335,7 +391,7 @@ class VisuCore extends IPSModuleStrict
             case 'ResetUpdate':
                 $this->WriteAttributeString('Download', '');
                 $this->CheckAssetsChanged();
-                $message = $this->SaveResult('Version %s (bundled) is active again.', [$this->GetBundledVersion()], false, KL_MESSAGE);
+                $message = $this->SaveResult('Version %s (bundled) is active again.', [$this->GetBundledVersion()], null, KL_MESSAGE);
                 break;
             case 'TimerCheck':
                 if ($this->IsUpdateCheckDue()) {
@@ -344,11 +400,13 @@ class VisuCore extends IPSModuleStrict
                 $this->ScheduleUpdateCheck();
                 return;
             default:
-                $this->LogDebug(__FUNCTION__, 'Invalid ident: ' . $ident);
-                return;
+                throw new Exception('Invalid ident: ' . $ident);
         }
         foreach ($this->GetStatusInfo() as $name => $value) {
             $this->UpdateFormField($name, 'caption', $value);
+        }
+        foreach ($this->GetButtonStates($this->ReadPropertyInteger('UpdateMode')) as $button => $enabled) {
+            $this->UpdateFormField($button, 'enabled', $enabled);
         }
         $this->EchoMessage($message);
     }
@@ -436,6 +494,72 @@ class VisuCore extends IPSModuleStrict
     }
 
     /**
+     * Returns the confirmation of the reset button; in automatic mode it explains that the newer version comes back.
+     *
+     * @param int $mode Update mode
+     *
+     * @return string Translated confirmation
+     */
+    private function GetResetConfirm(int $mode): string
+    {
+        $confirm = $this->Translate('Really deliver the bundled version again?');
+        if ($mode === self::UPDATE_AUTOMATIC) {
+            $confirm .= ' ' . $this->Translate('In automatic mode the newer version is installed again with the next check. To keep the bundled version, choose the mode "Bundled version only".');
+        }
+        return $confirm;
+    }
+
+    /**
+     * Returns which update buttons can be used: none with the bundled version only, reset only if a newer version has been downloaded.
+     *
+     * @param int $mode Update mode
+     *
+     * @return array<string,bool> Enabled state by button name
+     */
+    private function GetButtonStates(int $mode): array
+    {
+        $updates = ($mode !== self::UPDATE_BUNDLED);
+        return [
+            'CheckButton'  => $updates,
+            'UpdateButton' => $updates,
+            'ResetButton'  => $updates && $this->HasNewerDownload(),
+        ];
+    }
+
+    /**
+     * Reports settings outside the limits of the form in the log; the color style and the timer use the defaults then.
+     *
+     * @return void
+     */
+    private function CheckSettings(): void
+    {
+        $contrast = $this->ReadPropertyInteger('ContrastThreshold');
+        if (($contrast < self::CONTRAST_MIN) || ($contrast > self::CONTRAST_MAX)) {
+            $this->LogMessage(sprintf('ContrastThreshold %d is outside %d-%d, the default %d is used.', $contrast, self::CONTRAST_MIN, self::CONTRAST_MAX, self::CONTRAST_DEFAULT), KL_WARNING);
+        }
+        $interval = $this->ReadPropertyInteger('CheckInterval');
+        if ($interval < 1) {
+            $this->LogMessage(sprintf('CheckInterval %d is less than 1 day, 1 day is used.', $interval), KL_WARNING);
+        }
+        foreach (self::PALETTE as [$property]) {
+            $color = $this->ReadPropertyInteger($property);
+            if (($color < -1) || ($color > 0xFFFFFF)) {
+                $this->LogMessage(sprintf('%s %d is not a color (-1 = default, 0-16777215), the default is used.', $property, $color), KL_WARNING);
+            }
+        }
+        $rows = json_decode($this->ReadPropertyString('RoleColors'), true);
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $role = (string) ($row['Role'] ?? '');
+            $color = (string) ($row['Color'] ?? '');
+            if (!isset(self::ROLES[$role])) {
+                $this->LogMessage(sprintf('RoleColors: unknown role "%s" is ignored (allowed: %s).', $role, implode(', ', array_keys(self::ROLES))), KL_WARNING);
+            } elseif (!isset(self::PALETTE[$color])) {
+                $this->LogMessage(sprintf('RoleColors: unknown palette color "%s" for role %s, the default is used (allowed: %s).', $color, $role, implode(', ', array_keys(self::PALETTE))), KL_WARNING);
+            }
+        }
+    }
+
+    /**
      * Returns the name of the web hook of this instance, as passed to RegisterHook.
      *
      * @return string Hook name, e.g. visutoolkit12345
@@ -500,7 +624,7 @@ class VisuCore extends IPSModuleStrict
             return $bundled;
         }
         $download = $this->ReadDownload();
-        if (($download !== null) && version_compare($download['Version'], $bundled['Version'], '>')) {
+        if ($this->HasNewerDownload()) {
             return ['Source' => self::SOURCE_GITHUB, 'Version' => $download['Version'], 'Files' => $download['Files']];
         }
         return $bundled;
@@ -546,7 +670,34 @@ class VisuCore extends IPSModuleStrict
     }
 
     /**
-     * Informs the tiles if the delivered files or the colors have changed since the last announcement.
+     * Checks whether a downloaded version exists that is newer than the bundled one.
+     *
+     * @return bool True if the downloaded version would be delivered (unless the mode is bundled only)
+     */
+    private function HasNewerDownload(): bool
+    {
+        $download = $this->ReadDownload();
+        return ($download !== null) && version_compare($download['Version'], $this->GetBundledVersion(), '>');
+    }
+
+    /**
+     * Discards the downloaded files if the bundled version is the same or newer.
+     *
+     * @return void
+     */
+    private function DiscardObsoleteDownload(): void
+    {
+        $download = $this->ReadDownload();
+        if (($download === null) || $this->HasNewerDownload()) {
+            return;
+        }
+        $this->WriteAttributeString('Download', '');
+        $this->SendDebug(__FUNCTION__, sprintf('Downloaded version %s discarded, bundled version %s is the same or newer.', $download['Version'], $this->GetBundledVersion()), 0);
+    }
+
+    /**
+     * Informs the tiles if the delivered files or the colors have changed since the last announcement
+     * and shows the active version as summary of the instance.
      *
      * @return void
      */
@@ -558,22 +709,25 @@ class VisuCore extends IPSModuleStrict
             $this->WriteAttributeString('AssetHash', $state);
             $this->NotifyTiles($assets);
         }
+        $active = $this->GetActiveAssets();
+        $this->SetSummary($active['Version'] . ' (' . $this->Translate($active['Source']) . ')');
     }
 
     /**
      * Builds the CSS for the color settings: palette nuances, role mapping, error color of the design and contrast
      * threshold, only what differs from wwx.css.
      *
-     * html:root is more specific than :root in wwx.css, which wwx.js loads later.
+     * The tile appends the rule to its head after wwx.css, so it wins over wwx.css and loses against :root rules of
+     * the content (same specificity, later in the document).
      *
      * @return string CSS rule, or '' if everything is default
      */
     private function BuildColorStyle(): string
     {
         $vars = [];
-        foreach (self::PALETTE as $name => $property) {
+        foreach (self::PALETTE as $name => [$property, $default]) {
             $color = $this->ReadPropertyInteger($property);
-            if ($color >= 0) {
+            if (($color >= 0) && ($color <= 0xFFFFFF) && ($color !== $default)) {
                 $vars[] = '--wwx-' . $name . ':' . $this->GetColorFormatted($color);
             }
         }
@@ -601,10 +755,10 @@ class VisuCore extends IPSModuleStrict
             $vars[] = '--wwx-' . $role . ':' . $value;
         }
         $contrast = $this->ReadPropertyInteger('ContrastThreshold');
-        if (($contrast !== self::CONTRAST_DEFAULT) && ($contrast >= 1) && ($contrast <= 100)) {
+        if (($contrast !== self::CONTRAST_DEFAULT) && ($contrast >= self::CONTRAST_MIN) && ($contrast <= self::CONTRAST_MAX)) {
             $vars[] = '--wwx-contrast-l:' . sprintf('%.2F', $contrast / 100);
         }
-        return ($vars === []) ? '' : 'html:root{' . implode(';', $vars) . '}';
+        return ($vars === []) ? '' : ':root{' . implode(';', $vars) . '}';
     }
 
     /**
@@ -651,7 +805,7 @@ class VisuCore extends IPSModuleStrict
         $json = $this->DownloadFile(self::UPDATE_MANIFEST_URL);
         $manifest = ($json !== null) ? $this->ParseManifest($json) : null;
         if ($manifest === null) {
-            return $this->SaveResult('The release information could not be loaded from GitHub.', [], true, KL_WARNING);
+            return $this->SaveResult('The release information could not be loaded from GitHub.', [], false, KL_WARNING);
         }
         if ($manifest['api'] !== self::API_VERSION) {
             return $this->SaveResult('New version %s is available, but requires a newer Visu Toolkit (interface %d).', [$manifest['version'], $manifest['api']], true, KL_WARNING);
@@ -668,7 +822,7 @@ class VisuCore extends IPSModuleStrict
         foreach ($manifest['files'] as $name => $info) {
             $content = $this->DownloadFile(sprintf(self::UPDATE_FILE_URL, rawurlencode($manifest['tag']), $name));
             if (($content === null) || (strlen($content) !== $info['size']) || !hash_equals($info['sha256'], hash('sha256', $content))) {
-                return $this->SaveResult('New version %s could not be installed: %s is missing or damaged.', [$manifest['version'], $name], true, KL_WARNING);
+                return $this->SaveResult('New version %s could not be installed: %s is missing or damaged.', [$manifest['version'], $name], false, KL_WARNING);
             }
             $files[$name] = base64_encode($content);
         }
@@ -722,8 +876,8 @@ class VisuCore extends IPSModuleStrict
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS      => 5,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => 15,
             CURLOPT_MAXFILESIZE    => self::UPDATE_MAX_SIZE,
             CURLOPT_USERAGENT      => 'VisuToolkit',
         ]);
@@ -743,19 +897,22 @@ class VisuCore extends IPSModuleStrict
      *
      * @param string       $format  Result text (English, sprintf format)
      * @param list<scalar> $args    Arguments for the format
-     * @param bool         $checked True if GitHub was asked (sets the time of the last check for the timer)
+     * @param bool|null    $success True: GitHub was asked successfully (next check after the interval), false: GitHub
+     *                              was asked, but failed (retry after a day), null: GitHub was not asked
      * @param int          $level   Log level, or 0 for debug output only
      *
      * @return string Translated result
      */
-    private function SaveResult(string $format, array $args, bool $checked, int $level = 0): string
+    private function SaveResult(string $format, array $args, ?bool $success, int $level = 0): string
     {
         $time = time();
+        $check = $this->ReadLastCheck();
         $this->WriteAttributeString('LastCheck', (string) json_encode([
-            'CheckTime' => $checked ? $time : $this->GetLastCheckTime(),
-            'Time'      => $time,
-            'Text'      => $format,
-            'Args'      => $args,
+            'CheckTime'   => ($success === true) ? $time : $check['CheckTime'],
+            'AttemptTime' => ($success !== null) ? $time : $check['AttemptTime'],
+            'Time'        => $time,
+            'Text'        => $format,
+            'Args'        => $args,
         ]));
         $text = vsprintf($format, $args);
         $this->LogDebug(__FUNCTION__, $text);
@@ -782,18 +939,21 @@ class VisuCore extends IPSModuleStrict
      */
     private function GetNextCheckTime(): int
     {
-        return $this->GetLastCheckTime() + max(1, $this->ReadPropertyInteger('CheckInterval')) * 86400;
+        $check = $this->ReadLastCheck();
+        return max($check['CheckTime'] + max(1, $this->ReadPropertyInteger('CheckInterval')) * 86400, $check['AttemptTime'] + self::UPDATE_RETRY);
     }
 
     /**
-     * Returns the time of the last update check at GitHub.
+     * Returns the times of the last successful check and of the last attempt at GitHub.
      *
-     * @return int Unix timestamp, or 0 if there was none
+     * @return array{CheckTime:int,AttemptTime:int} Unix timestamps, 0 if there was none
      */
-    private function GetLastCheckTime(): int
+    private function ReadLastCheck(): array
     {
         $check = json_decode($this->ReadAttributeString('LastCheck'), true);
-        return is_array($check) && is_int($check['CheckTime'] ?? null) ? $check['CheckTime'] : 0;
+        $checkTime = is_array($check) && is_int($check['CheckTime'] ?? null) ? $check['CheckTime'] : 0;
+        $attemptTime = is_array($check) && is_int($check['AttemptTime'] ?? null) ? $check['AttemptTime'] : $checkTime;
+        return ['CheckTime' => $checkTime, 'AttemptTime' => $attemptTime];
     }
 
     /**
@@ -819,7 +979,6 @@ class VisuCore extends IPSModuleStrict
     private function GetStatusInfo(): array
     {
         $active = $this->GetActiveAssets();
-        $download = $this->ReadDownload();
         $result = '-';
         $check = json_decode($this->ReadAttributeString('LastCheck'), true);
         if (is_array($check) && is_int($check['Time'] ?? null) && is_string($check['Text'] ?? null) && is_array($check['Args'] ?? null)) {
@@ -828,7 +987,6 @@ class VisuCore extends IPSModuleStrict
         return [
             'InfoActive'     => $active['Version'] . ' (' . $this->Translate($active['Source']) . ')',
             'InfoBundled'    => $this->GetBundledVersion(),
-            'InfoDownloaded' => ($download !== null) ? $download['Version'] : $this->Translate('none'),
             'InfoAddress'    => $this->GetHookPath(),
             'InfoUrl'        => $this->GetHookPath() . 'wwx.js?v=' . $this->HashAssets($active['Files']),
             'InfoLastResult' => $result,

@@ -2,8 +2,8 @@
  * wwx.js
  *
  * Injection script for loading the stylesheet for the Tile Visu, plus small
- * helpers for tiles: refresh/action badges, stepper, browser filter and relative times.
- * Runs in its own scope; public API: window.wwx (filter, times, theme, init, send, text, version, api) and wwxFilter().
+ * helpers for tiles: refresh/action badges, stepper, slider, open an object, browser filter and relative times.
+ * Runs in its own scope; public API: window.wwx (filter, times, theme, init, send, open, objects, text, version, api) and wwxFilter().
  *
  * https://github.com/wilkware/WwxTileVisu
  *
@@ -12,7 +12,7 @@
  * @copyright     2026 Heiko Wilknitz
  * @link          https://wilkware.de
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
- * @version       1.14.20261210
+ * @version       1.15.20261210
  *
 **/
 
@@ -20,15 +20,15 @@
 
 // Version of wwx.js and wwx.css (must match '@version' in both headers) and the major version of the public
 // API (window.wwx, the 'wwx-' classes, the answer {ok, skipped, message}); API only changes on breaking changes.
-var VERSION = '1.14.20261210';
+var VERSION = '1.15.20261210';
 var API = 1;
 
 // UI texts (German or English by page/browser language), override in a tile e.g.: wwx.text.of = 'aus';
 var TEXTS = {
-    de: {error: 'Fehler', offline: 'Nicht erreichbar', of: 'von',
+    de: {error: 'Fehler', offline: 'Nicht erreichbar', of: 'von', noopen: 'Nur in einer Modul-Kachel', nokey: 'Kein Objekt zugeordnet',
         now: 'gerade eben', ago: 'vor %s', inn: 'in %s', today: 'Heute', yesterday: 'Gestern', tomorrow: 'morgen',
         min: 'Min.', h: 'Std.', day: 'Tag', days2: 'Tage', days: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']},
-    en: {error: 'Error', offline: 'Not reachable', of: 'of',
+    en: {error: 'Error', offline: 'Not reachable', of: 'of', noopen: 'Only in a module tile', nokey: 'No object assigned',
         now: 'just now', ago: '%s ago', inn: 'in %s', today: 'Today', yesterday: 'Yesterday', tomorrow: 'tomorrow',
         min: 'min', h: 'h', day: 'day', days2: 'days', days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']}
 };
@@ -134,7 +134,7 @@ function wwxBusy(el) {
 // Elements with the class 'disabled' (since v1.11) do not call the switch.
 document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-refresh]') : null;
-    if (!btn || btn.classList.contains('busy') || btn.classList.contains('disabled') || btn.classList.contains('wwx-step')) return; // stepper: see below
+    if (!btn || btn.classList.contains('busy') || btn.classList.contains('disabled') || btn.classList.contains('wwx-step') || btn.classList.contains('wwx-slide')) return; // stepper, slider: see below
     var args = btn.getAttribute('data-args') || '';
     var group = btn.closest('.wwx-pick');
     if (group) {
@@ -231,6 +231,186 @@ document.addEventListener('click', function (e) {
     box.wwxTimer = setTimeout(function () { wwxStepSend(box); },
         step ? (parseInt(box.getAttribute('data-delay') || '800', 10) || 0) : 0);
 });
+
+// Slider (since v1.15): native range input that snaps to its steps, e.g. the target temperature of an oven
+//   <div class="wwx-slide" data-refresh="oven" data-name="temp" data-unit=" °C">
+//     <span class="wwx-btn" data-step="-1">&minus;</span>
+//     <input type="range" min="50" max="275" step="5" value="180">
+//     <span class="wwx-btn" data-step="1">+</span>
+//     <b>180 °C</b>
+//   </div>
+// While dragging only the value <b> and the fill change; the value is sent (wwx.send(key, '<data-name>=<value>'))
+// when the finger is lifted, −/+ and the keyboard send data-delay ms (default 800) after the last change,
+// like the stepper. −/+ are optional (fine steps when the finger misses), so is <b>.
+// Nothing is sent when the value did not change. Ends of −/+ are marked 'disabled'.
+// 'ticks' on the box draws a mark per step (only up to 40 steps).
+var LANG = String(document.documentElement.lang || navigator.language || 'en');
+function wwxSlideRender(box) {
+    var inp = box.querySelector('input[type="range"]');
+    if (!inp) return;
+    var min = parseFloat(inp.min), max = parseFloat(inp.max), step = parseFloat(inp.step), v = parseFloat(inp.value);
+    if (isNaN(min)) min = 0;
+    if (isNaN(max)) max = 100;
+    if (!(step > 0)) step = 1;
+    box.style.setProperty('--wwx-slide-at', ((max > min) ? (v - min) / (max - min) * 100 : 0) + '%');
+    var n = (max - min) / step;
+    if (box.classList.contains('ticks')) {
+        if ((n >= 1) && (n <= 40) && (Math.abs(n - Math.round(n)) < 1e-6)) {
+            box.style.setProperty('--wwx-slide-ticks', (100 / Math.round(n)) + '%');
+            box.style.removeProperty('--wwx-slide-tickbg');
+        } else {
+            box.style.setProperty('--wwx-slide-tickbg', 'linear-gradient(transparent, transparent)');
+        }
+    }
+    var digits = (String(inp.step).split('.')[1] || '').length;
+    var out = box.querySelector(':scope > b');
+    if (out) {
+        out.textContent = v.toLocaleString(LANG, {minimumFractionDigits: digits, maximumFractionDigits: digits}) + (box.getAttribute('data-unit') || '');
+    }
+    box.querySelectorAll('[data-step]').forEach(function (b) {
+        var s = parseFloat(b.getAttribute('data-step')) || 0;
+        b.classList.toggle('disabled', (s < 0) ? (v <= min) : (v >= max));
+    });
+    if (box.wwxSent === undefined) box.wwxSent = inp.value;
+}
+function wwxSlideSend(box) {
+    box.wwxPending = false;
+    var inp = box.querySelector('input[type="range"]');
+    if (!inp || (inp.value === box.wwxSent)) return;
+    box.wwxSent = inp.value;
+    var name = box.getAttribute('data-name') || 'value';
+    box.classList.remove('error');
+    if (box.hasAttribute('data-error')) {
+        box.removeAttribute('title');
+        box.removeAttribute('data-error');
+    }
+    var fail = function (text) {
+        box.classList.add('error');
+        if (!box.title) {
+            box.title = text;
+            box.setAttribute('data-error', '');
+        }
+        box.wwxSent = undefined; // the same value may be sent again
+    };
+    var done = wwxBusy(box);
+    wwxSend(box.getAttribute('data-refresh') || '', encodeURIComponent(name) + '=' + encodeURIComponent(inp.value))
+        .then(function (d) {
+            if (!d || !d.ok) fail((d && d.message) || T.error);
+        })
+        .catch(function () {
+            fail(T.offline);
+        })
+        .finally(done);
+}
+function wwxSlideQueue(box, delay) {
+    clearTimeout(box.wwxTimer);
+    box.wwxPending = true;
+    box.wwxTimer = setTimeout(function () { wwxSlideSend(box); }, delay);
+}
+function wwxSlideDelay(box) {
+    return parseInt(box.getAttribute('data-delay') || '800', 10) || 0;
+}
+// (re)draw all sliders; the value from the server counts as sent, unless a change is still waiting
+function wwxSlideAll() {
+    document.querySelectorAll('.wwx-slide').forEach(function (box) {
+        if (!box.wwxPending) box.wwxSent = undefined;
+        wwxSlideRender(box);
+    });
+}
+document.addEventListener('pointerdown', function (e) {
+    var box = (e.target.matches && e.target.matches('.wwx-slide > input[type="range"]')) ? e.target.parentNode : null;
+    if (box) box.wwxDrag = true;
+});
+document.addEventListener('input', function (e) {
+    if (e.target.matches && e.target.matches('.wwx-slide > input[type="range"]')) wwxSlideRender(e.target.parentNode);
+});
+document.addEventListener('change', function (e) {
+    if (!e.target.matches || !e.target.matches('.wwx-slide > input[type="range"]')) return;
+    var box = e.target.parentNode;
+    wwxSlideRender(box);
+    wwxSlideQueue(box, box.wwxDrag ? 0 : wwxSlideDelay(box)); // released finger: at once, keyboard: delayed
+    box.wwxDrag = false;
+});
+document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.wwx-slide [data-step]') : null;
+    if (!b || b.classList.contains('disabled')) return;
+    var box = b.closest('.wwx-slide');
+    var inp = box.querySelector('input[type="range"]');
+    if (!inp || inp.disabled || box.classList.contains('disabled')) return;
+    var s = parseInt(b.getAttribute('data-step'), 10) || 0;
+    if (s > 0) inp.stepUp(s); else if (s < 0) inp.stepDown(-s);
+    wwxSlideRender(box);
+    wwxSlideQueue(box, wwxSlideDelay(box));
+});
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wwxSlideAll);
+} else {
+    wwxSlideAll();
+}
+
+// Open an object (since v1.15): opens a variable, instance or category of the visu as maximized tile,
+// e.g. a variable with an enumeration shows its list like 'Programm wählen'. Built like the clicks:
+//   data-refresh="key" -> wwx.send(key, args) -> the default (webhook) maps the key on the server
+//   data-open="key"    -> wwx.open(key)       -> the default maps the key via wwx.objects in the browser
+//   <script>wwx.objects = {program: 12345};</script>
+//   <span class="wwx-btn" data-open="program">Schnell/Mix</span>
+// A number without an entry in wwx.objects is taken as the object ID itself (short form).
+// Default: openObject() of the HTML-SDK, only present in module tiles (Symcon 8.2 or newer), the object must be
+// reachable from the start category of the visu. Without it (e.g. in an HTML box) or with an unknown key
+// wwx.js marks the element 'disabled' with a hint instead of clicking into nothing.
+// A module tile that changes the mapping at runtime replaces wwx.objects and calls wwx.init().
+// Replaceable like wwx.send: wwx.open = function (key) { ... }; (then nothing is marked).
+function wwxObjectID(key) {
+    var map = (window.wwx && window.wwx.objects) || {};
+    key = String(key || '');
+    if (Object.prototype.hasOwnProperty.call(map, key)) return parseInt(map[key], 10) || 0;
+    return /^[1-9][0-9]*$/.test(key) ? parseInt(key, 10) : 0;
+}
+function wwxOpenSDK(key) {
+    var id = wwxObjectID(key);
+    if ((id > 0) && (typeof window.openObject === 'function')) window.openObject(id);
+}
+// reason why an element cannot open its object, '' = it can
+function wwxOpenBlock(key) {
+    if (window.wwx && (window.wwx.open !== wwxOpenSDK)) return '';
+    if (typeof window.openObject !== 'function') return T.noopen;
+    return (wwxObjectID(key) > 0) ? '' : T.nokey;
+}
+function wwxOpenState() {
+    document.querySelectorAll('[data-open]').forEach(function (el) {
+        var block = wwxOpenBlock(el.getAttribute('data-open'));
+        var own = el.hasAttribute('data-noopen');
+        if (own) {
+            // undo only what wwx.js set itself
+            el.classList.remove('disabled');
+            if (el.getAttribute('data-noopen') === 'title') el.removeAttribute('title');
+            el.removeAttribute('data-noopen');
+        }
+        if (block && !el.classList.contains('disabled')) {
+            el.classList.add('disabled');
+            el.setAttribute('data-noopen', el.title ? '' : 'title');
+            if (!el.title) el.title = block;
+        }
+    });
+}
+document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-open]') : null;
+    if (!el || el.classList.contains('disabled')) return;
+    var key = el.getAttribute('data-open') || '';
+    if (wwxOpenBlock(key)) return;
+    var open = (window.wwx && (typeof window.wwx.open === 'function')) ? window.wwx.open : wwxOpenSDK;
+    try {
+        open(key);
+    } catch (x) {
+        el.classList.add('error');
+        el.title = T.error;
+    }
+});
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wwxOpenState);
+} else {
+    setTimeout(wwxOpenState, 0); // after the tile's own script set wwx.objects or replaced wwx.open
+}
 
 // Browser filter (since v1.7): filter rows of a tile without a round trip to the server
 //   <div class="wwx-bar">
@@ -375,15 +555,18 @@ if (document.readyState === 'loading') {
 setInterval(wwxTimes, 60000);
 
 // Init (since v1.12): what wwx.js does on load, again after the content of a tile was replaced
-// without reloading the page (e.g. a module tile): apply the filters and update relative times.
+// without reloading the page (e.g. a module tile): apply the filters, update relative times,
+// mark 'data-open' elements and draw the sliders (both since v1.15).
 function wwxInit() {
     wwxFilterAll();
     wwxTimes();
+    wwxOpenState();
+    wwxSlideAll();
 }
 
 // public API
 window.wwxFilter = wwxFilter;
-window.wwx = {filter: wwxFilter, times: wwxTimes, theme: wwxTheme, init: wwxInit, send: wwxSendHook, text: T,
+window.wwx = {filter: wwxFilter, times: wwxTimes, theme: wwxTheme, init: wwxInit, send: wwxSendHook, open: wwxOpenSDK, objects: {}, text: T,
     version: VERSION, api: API};
 
 })();

@@ -6,33 +6,41 @@
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg?style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![Actions](https://img.shields.io/github/actions/workflow/status/wilkware/VisuToolkit/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/Wilkware/VisuToolkit/actions)
 
-Diese Modulbibliothek bringt die Bausteine von WwxTileVisu als flackerfreie Modul-Kacheln in die Kachel-Visualisierung von Symcon.
+Diese Modulbibliothek bringt die Bausteine von WwxTileVisu als Modul-Kacheln in die Kachel-Visualisierung von Symcon. Die Kacheln aktualisieren ihren Inhalt ohne Neuladen, die Anzeige bleibt dabei ruhig. Die Bibliothek ist in gemeinsamer Zusammenarbeit mit [bumaas](https://github.com/bumaas) entstanden.
 
 Folgende Module beinhaltet diese Bibliothek:
 
-- __Visu Core__ ([Dokumentation](VisuCore))  
-    Zentrale des Visu Toolkits: liefert wwx.js und wwx.css an die Modul-Kacheln aus und hält sie aktuell.
+- __Visu Zentrale (Visu Core)__ ([Dokumentation](VisuCore))  
+    Stellt den Kacheln den Baukasten (Aussehen und Bedienung) bereit und hält ihn aktuell.
 
-- __Visu Tile__ ([Dokumentation](VisuTile))  
-    Zeigt eine HTML-Variable flackerfrei als Kachel in der Kachel-Visualisierung an und gibt Klicks an ihr Skript weiter.
+- __Visu Kachel (Visu Tile)__ ([Dokumentation](VisuTile))  
+    Zeigt HTML-Inhalt aus einem Skript oder einer bestehenden Variable als Kachel an, aktualisiert ihn ohne Neuladen und gibt Klicks an ein Skript weiter.
 
-## Historie
+## 📜 Historie
 
 - 20261210: Initialversion
 
-## Entwickler
+## 🙏 Danksagung
+
+Ich möchte mich für die Unterstützung bei der Entwicklung dieser Bibliothek bedanken bei ...
+
+* _[bumaas](https://github.com/bumaas)_ : für die gemeinsame Entwicklung des Konzepts der Modul-Kachel sowie für die ausführlichen Tests, Code-Reviews und die wertvollen Rückmeldungen aus Sicht von Bediener und KI 👍
+
+Vielen Dank!
+
+## 👨‍💻 Entwickler
 
 Seit nunmehr über 10 Jahren fasziniert mich das Thema Haussteuerung. In den letzten Jahren betätige ich mich auch intensiv in der Symcon Community und steuere dort verschiedenste Skript und Module bei. Ihr findet mich dort unter dem Namen @pitti ;-)
 
 [![GitHub](https://img.shields.io/badge/GitHub-@wilkware-181717.svg?style=for-the-badge&logo=github)](https://wilkware.github.io/)
 
-## Spenden
+## 💰 Spenden
 
 Die Software ist für die nicht kommerzielle Nutzung kostenlos, über eine Spende bei Gefallen der Bibliothek würde ich mich freuen.
 
 [![PayPal](https://img.shields.io/badge/PayPal-spenden-00457C.svg?style=for-the-badge&logo=paypal)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=8816166)
 
-## Lizenz
+## ©️ Lizenz
 
 Namensnennung - Nicht-kommerziell - Weitergabe unter gleichen Bedingungen 4.0 International
 
