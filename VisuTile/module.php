@@ -216,12 +216,14 @@ class VisuTile extends IPSModuleStrict
                 return;
             }
             $this->RegisterMessage($variable, VM_UPDATE);
+            $this->RegisterMessage($variable, OM_UNREGISTER);
             $this->RegisterReference($variable);
         }
 
         // Target script for clicks
         $script = $this->ReadPropertyInteger('TargetScript');
         if (($script > 1) && IPS_ScriptExists($script)) {
+            $this->RegisterMessage($script, OM_UNREGISTER);
             $this->RegisterReference($script);
         }
         $this->CheckKeys();
@@ -275,6 +277,10 @@ class VisuTile extends IPSModuleStrict
             case FM_DISCONNECT:
             case IM_CHANGESTATUS:
                 $this->LogDebug(__FUNCTION__, 'Central instance changed -> apply changes!');
+                $this->ApplyChanges();
+                break;
+            case OM_UNREGISTER:
+                $this->LogDebug(__FUNCTION__, sprintf('Object #%d deleted -> apply changes!', $sender));
                 $this->ApplyChanges();
                 break;
             case VM_UPDATE:
@@ -531,15 +537,16 @@ class VisuTile extends IPSModuleStrict
     }
 
     /**
-     * Returns the script started by clicks: the selected target script, otherwise the content script below the instance.
+     * Returns the script started by clicks: the selected target script, without a selection the content script below the instance.
      *
      * @return int Script ID, or 0 if there is none
      */
     private function GetTargetScript(): int
     {
         $script = $this->ReadPropertyInteger('TargetScript');
-        if (($script > 1) && IPS_ScriptExists($script)) {
-            return $script;
+        if ($script > 1) {
+            // A selected but deleted target script does not fall back to the content script (status 203)
+            return IPS_ScriptExists($script) ? $script : 0;
         }
         $script = @IPS_GetObjectIDByIdent(self::SCRIPT_IDENT, $this->InstanceID);
         return (is_int($script) && IPS_ScriptExists($script)) ? $script : 0;
@@ -775,9 +782,11 @@ class VisuTile extends IPSModuleStrict
     /**
      * Splits the content into head and body.
      *
-     * A complete document (as for the HTML box) keeps only scripts, stylesheets and styles of its head. Plain content
-     * is the body. Own includes of wwx.js and wwx.css are removed everywhere (often they are part of the content):
-     * the tile always uses the version of the central instance, a second wwx.js would also reset wwx.send.
+     * A complete document (as for the HTML box) keeps only scripts, stylesheets and styles of its head. Content with
+     * <body> but without <head> (e.g. "<style>…</style><body>…</body>") keeps the scripts, stylesheets and styles in
+     * front of <body> in the body: it is exchanged without reload, a change in the head would reload the tile.
+     * Plain content is the body. Own includes of wwx.js and wwx.css are removed everywhere (often they are part of the
+     * content): the tile always uses the version of the central instance, a second wwx.js would also reset wwx.send.
      *
      * @param string $html Content of the source
      *
@@ -785,12 +794,20 @@ class VisuTile extends IPSModuleStrict
      */
     private function SplitDocument(string $html): array
     {
+        $tagPattern = '~<script\b.*?</script>|<link\b[^>]*\bstylesheet\b[^>]*>|<style\b.*?</style>~is';
         $head = '';
         if (preg_match('~<head\b[^>]*>(.*?)</head>~is', $html, $match)) {
-            preg_match_all('~<script\b.*?</script>|<link\b[^>]*\bstylesheet\b[^>]*>|<style\b.*?</style>~is', $match[1], $tags);
+            preg_match_all($tagPattern, $match[1], $tags);
             $head = implode('', $tags[0]);
         }
-        $body = preg_match('~<body\b[^>]*>(.*)</body>~is', $html, $match) ? $match[1] : $html;
+        $body = $html;
+        if (preg_match('~<body\b[^>]*>(.*)</body>~is', $html, $match)) {
+            $body = $match[1];
+            if (!preg_match('~<head\b~i', $html)) {
+                preg_match_all($tagPattern, substr($html, 0, (int) stripos($html, '<body')), $tags);
+                $body = implode('', $tags[0]) . $body;
+            }
+        }
         return [$this->RemoveWwxIncludes($head), $this->RemoveWwxIncludes($body)];
     }
 

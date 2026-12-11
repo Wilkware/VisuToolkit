@@ -2,7 +2,7 @@
  * wwx.css
  *
  * Injection stylesheet for the new TileVisu.
- * Global rules: body margin and a slim scrollbar (Chrome) apply to every tile
+ * Global rules: tile margins and a slim scrollbar (Chrome) apply to every tile
  * that loads wwx.js; all components use the prefix 'wwx-'.
  * Background: Use the same HTML & CSS (~HTMLBox) in WebFront and TileVisu!
  * https://github.com/wilkware/WwxTileVisu
@@ -12,7 +12,7 @@
  * @copyright     2026 Heiko Wilknitz
  * @link          https://wilkware.de
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
- * @version       1.15.20261210
+ * @version       1.16.20261211
  * 
  */
 
@@ -45,12 +45,19 @@
 }
 
 /**
- * Body margin (since v1.12): 0 by default, as the visu sets the margins of an HTML box outside the iframe.
+ * Tile margins (since v1.12): 0 by default, as the visu sets the margins of an HTML box outside the iframe.
  * A module tile sets its margins via --wwx-body-margin, e.g.
  * :root { --wwx-body-margin: var(--margin-top) var(--margin-side) var(--margin-bottom); }
+ * Since v1.16 they are the padding of <html> (border-box) instead of the margin of <body>: like in an HTML box,
+ * height: 100% of <body> is then the visible height within the margins, not 100% plus the margins.
  */
+html {
+    box-sizing: border-box;
+    padding: var(--wwx-body-margin, 0);
+}
+
 body {
-    margin: var(--wwx-body-margin, 0);
+    margin: 0;
 }
 
 /* app-like scrollbar only for google chrome (pc) */

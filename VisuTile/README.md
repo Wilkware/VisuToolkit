@@ -76,7 +76,7 @@ Bleibt der Inhalt gleich, wird nichts an die Kachel gesendet. Den Inhalt setzen 
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Zielskript                          | Skript, das bei einem Klick startet. Ohne Auswahl wird das aus der Vorlage angelegte Inhaltsskript genommen. Es bekommt `$_IPS['KEY']` (Schlüssel aus `data-refresh`) und `$_IPS['ARGS']` (geprüfte Argumente als JSON).
+Zielskript                          | Skript, das bei einem Klick startet. Ohne Auswahl wird das aus der Vorlage angelegte Inhaltsskript genommen. Es bekommt `$_IPS['KEY']` (Schlüssel aus `data-refresh`) und `$_IPS['ARGS']` (geprüfte Argumente als JSON). Wird das gewählte Zielskript gelöscht, geht die Instanz sofort auf Status 203 und Klicks laufen ins Leere (kein Ausweichen auf das Inhaltsskript).
 Schlüssel                           | Erlaubte Schlüssel, je Schlüssel und Parameter eine Zeile mit den erlaubten Werten (kommagetrennt). Ganzzahlige Bereiche wie `5-10` oder `-5-5` sind möglich, `*` erlaubt jeden Wert. Eine Zeile ohne Parameter erlaubt nur den Schlüssel. Unvollständige oder doppelte Zeilen werden beim Übernehmen als Warnung im Meldungsfenster gemeldet.
 Sperrzeit                           | Sekunden, in denen ein erneuter Klick ohne Argumente das Zielskript nicht startet (ab dem letzten Lauf des Skripts, ein Lauf per Timer zählt mit). 0 = keine Sperre.
 
@@ -150,6 +150,8 @@ Die Kachel zeigt den Inhalt aus Skript oder HTML-Variable mit den Stilen von Wwx
 
 * Der Inhalt kann reiner Inhalt (z. B. `<div class="wwx-bar">…</div>`) oder ein vollständiges Dokument sein.
 * Ändert sich der Inhalt, tauscht die Kachel nur den Inhalt aus, ohne neu zu laden.
+
+Hinweise zum Aufbau von HTML-Inhalten, eigenem JavaScript, Bedienung und zur Umstellung bestehender HTML-Variablen: [Best Practice](BEST-PRACTICE.md).
 
 ### 8. Befehlsreferenz
 

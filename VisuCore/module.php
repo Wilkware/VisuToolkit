@@ -455,8 +455,8 @@ class VisuCore extends IPSModuleStrict
         }
         $etag = '"' . substr(hash('sha256', $content), 0, 16) . ($encoding !== '' ? '-gz' : '') . '"';
 
-        parse_str((string) parse_url($uri, PHP_URL_QUERY), $query);
-        $requested = is_string($query['v'] ?? null) ? $query['v'] : '';
+        // The hook gets REQUEST_URI without the query string, so read the version from $_GET
+        $requested = is_string($_GET['v'] ?? null) ? $_GET['v'] : '';
         $immutable = ($requested !== '') && ($requested === $this->HashAssets($active['Files']));
 
         header('Content-Type: ' . self::ASSETS[$name]);
@@ -693,6 +693,8 @@ class VisuCore extends IPSModuleStrict
         }
         $this->WriteAttributeString('Download', '');
         $this->SendDebug(__FUNCTION__, sprintf('Downloaded version %s discarded, bundled version %s is the same or newer.', $download['Version'], $this->GetBundledVersion()), 0);
+        // The last result (e.g. "New version ... has been installed") no longer describes the active files
+        $this->SaveResult('Version %s is now bundled with the module, the downloaded version has been removed.', [$this->GetBundledVersion()], null);
     }
 
     /**

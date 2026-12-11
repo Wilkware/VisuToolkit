@@ -40,6 +40,7 @@
             "New version %s is available.": "Neue Version %s ist verfügbar.",
             "New version %s could not be installed: %s is missing or damaged.": "Neue Version %s konnte nicht installiert werden: %s fehlt oder ist beschädigt.",
             "New version %s has been installed.": "Neue Version %s wurde installiert.",
+            "Version %s is now bundled with the module, the downloaded version has been removed.": "Version %s ist jetzt im Modul mitgeliefert, die heruntergeladene Version wurde entfernt.",
             "🎗️ Source code, donation and licence ...": "🎗️ Quellcode, Spende und Lizenz ...",
             "The software is free of charge for non-commercial use, I would appreciate a donation if you like the module.": "Die Software ist für die nicht kommerzielle Nutzung kostenlos, über eine Spende bei Gefallen des Moduls würde ich mich sehr freuen.",
             "Provides the tiles with the toolkit (look and operation) and keeps it up to date.": "Stellt den Kacheln den Baukasten (Aussehen und Bedienung) bereit und hält ihn aktuell.",

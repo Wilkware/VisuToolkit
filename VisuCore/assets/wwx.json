@@ -1,17 +1,17 @@
 {
   "name": "WwxTileVisu",
-  "version": "1.15.20261210",
+  "version": "1.16.20261211",
   "api": 1,
-  "tag": "v1.15.20261210",
-  "date": "2026-12-10T16:28:33Z",
+  "tag": "v1.16.20261211",
+  "date": "2026-12-11T11:55:09Z",
   "files": {
     "wwx.js": {
       "size": 28424,
-      "sha256": "6ceb912f81c52464eddd12d229467b6018f8bca5c2e27f62551d857d68ab2c4a"
+      "sha256": "0e6c34d641079579c24d1e3bae9cfce22230418ce3438580d18b9ecb04c4af48"
     },
     "wwx.css": {
-      "size": 56195,
-      "sha256": "a11da27244100bc356b87f58bbe05e7d04dab0660c26a249c2eeaf464d6bbdb1"
+      "size": 56464,
+      "sha256": "7ff0472297facf9807c4c8e9be7502a1d87223759727827b8c6d25c7bd4a53b8"
     }
   }
 }

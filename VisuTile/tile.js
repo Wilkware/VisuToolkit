@@ -51,11 +51,13 @@
                 var key = scriptKey(node);
                 current[key] = true;
                 if (!previous[key]) {
-                    // scripts from a template do not run, so create them again
+                    // scripts from a template do not run, so create them again with all attributes (type, src, ...),
+                    // otherwise e.g. a data block <script type="application/json"> would run as JavaScript
                     var script = document.createElement('script');
-                    if (node.getAttribute('src')) {
-                        script.src = node.getAttribute('src');
-                    } else {
+                    Array.prototype.forEach.call(node.attributes, function (attr) {
+                        script.setAttribute(attr.name, attr.value);
+                    });
+                    if (!node.getAttribute('src')) {
                         script.textContent = node.textContent;
                     }
                     document.body.appendChild(script);
@@ -72,13 +74,19 @@
         }
     }
 
-    // While the tile is operated (click less than 1.5 s ago, a request of wwx.send still waits for its answer) no new
-    // content is inserted: it would overwrite the intermediate state in the browser (e.g. of a stepper). The latest
-    // content follows afterwards. Buttons, steppers and sliders all go through wwx.send, so the own markup (e.g. a
-    // class 'busy') does not matter.
+    // While the tile is operated (click on a stepper or slider less than 1.5 s ago, a request of wwx.send still waits
+    // for its answer) no new content is inserted: it would overwrite the intermediate state in the browser (e.g. of a
+    // stepper). The latest content follows afterwards. Buttons, steppers and sliders all go through wwx.send, so the
+    // own markup (e.g. a class 'busy') does not matter.
     var lastUse = 0;
     var pending = null;
-    document.addEventListener('click', function () { lastUse = Date.now(); }, true);
+    // Only steppers and sliders keep intermediate states in the browser; other clicks (badges, buttons)
+    // are final with the answer of the click, so their content is shown right away
+    document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.wwx-step, .wwx-slide')) {
+            lastUse = Date.now();
+        }
+    }, true);
     function inUse() {
         return (Date.now() - lastUse < 1500) || (Object.keys(open).length > 0);
     }
@@ -103,6 +111,8 @@
                 var done = open[message.ack];
                 delete open[message.ack];
                 done(message);
+                // the content of this click usually arrived before the answer: show it now
+                later();
             }
             return;
         }
