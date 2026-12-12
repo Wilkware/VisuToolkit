@@ -150,6 +150,10 @@
                 {
                     "type": "Label",
                     "caption": "Clicks in the tile (data-refresh, steppers) start the target script with $_IPS['KEY'] and $_IPS['ARGS']. Without a target script the content script from the template runs. Only listed keys and values are accepted: one row per key and parameter, values separated by commas, ranges like 1-99 or * for any value. The lock time keeps ↻ from starting the script again and again (clicks without arguments only)."
+                },
+                {
+                    "type": "Label",
+                    "caption": "A rejected click (unknown key, value not allowed) colors the button in the error color, the reason appears as tooltip and in the debug. Faulty rows of the list are reported as warning in the message window when applying."
                 }
             ]
         },
@@ -187,7 +191,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Elements with data-open=\"key\" open the assigned object (variable, instance, category ...) as maximized tile, e.g. a variable with an enumeration shows its list. The object must be reachable from the start category of the visualization. Keys without an object are disabled in the tile."
+                    "caption": "Elements with data-open=\"key\" open the assigned object (variable, instance, category ...) as maximized tile, e.g. a variable with an enumeration shows its list. The object must be reachable from the start category of the visualization. Keys without an object are disabled in the tile. Rows without key or object are reported as warning in the message window when applying."
                 }
             ]
         }

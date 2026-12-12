@@ -192,6 +192,12 @@
                     ]
                 },
                 {
+                    "type": "Button",
+                    "caption": "Reset palette to standard",
+                    "confirm": "Reset all palette colors to the standard? The change takes effect after 'Apply changes'.",
+                    "onClick": "IPS_RequestAction($id, 'ResetPalette', '');"
+                },
+                {
                     "type": "Label",
                     "caption": "Roles",
                     "bold": true
@@ -333,6 +339,12 @@
                             }
                         }
                     ]
+                },
+                {
+                    "type": "Button",
+                    "caption": "Reset roles to standard",
+                    "confirm": "Reset the assignment of all roles to the standard? The change takes effect after 'Apply changes'.",
+                    "onClick": "IPS_RequestAction($id, 'ResetRoles', '');"
                 },
                 {
                     "type": "CheckBox",

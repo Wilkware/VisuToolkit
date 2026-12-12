@@ -131,11 +131,7 @@ class VisuCore extends IPSModuleStrict
         foreach (self::PALETTE as [$property, $default]) {
             $this->RegisterPropertyInteger($property, $default);
         }
-        $roles = [];
-        foreach (self::ROLES as $role => $color) {
-            $roles[] = ['Role' => $role, 'Color' => $color, 'Custom' => -1, 'Usage' => $role];
-        }
-        $this->RegisterPropertyString('RoleColors', (string) json_encode($roles));
+        $this->RegisterPropertyString('RoleColors', (string) json_encode($this->GetDefaultRoles()));
         $this->RegisterPropertyBoolean('DesignErrorColor', false);
         $this->RegisterPropertyInteger('ContrastThreshold', self::CONTRAST_DEFAULT);
 
@@ -381,6 +377,15 @@ class VisuCore extends IPSModuleStrict
                     $this->UpdateFormField($button, 'enabled', $enabled);
                 }
                 $this->UpdateFormField('ResetButton', 'confirm', $this->GetResetConfirm($mode));
+                return;
+            case 'ResetPalette':
+                // Only the form fields: the user applies or discards the change himself
+                foreach (self::PALETTE as [$property, $default]) {
+                    $this->UpdateFormField($property, 'value', $default);
+                }
+                return;
+            case 'ResetRoles':
+                $this->UpdateFormField('RoleColors', 'values', (string) json_encode($this->GetDefaultRoles()));
                 return;
             case 'CheckUpdate':
                 $message = $this->RunUpdate(false);
@@ -713,6 +718,20 @@ class VisuCore extends IPSModuleStrict
         }
         $active = $this->GetActiveAssets();
         $this->SetSummary($active['Version'] . ' (' . $this->Translate($active['Source']) . ')');
+    }
+
+    /**
+     * Returns the default rows of the role list: palette color of wwx.css, no own color.
+     *
+     * @return array<int, array{Role: string, Color: string, Custom: int, Usage: string}>
+     */
+    private function GetDefaultRoles(): array
+    {
+        $roles = [];
+        foreach (self::ROLES as $role => $color) {
+            $roles[] = ['Role' => $role, 'Color' => $color, 'Custom' => -1, 'Usage' => $role];
+        }
+        return $roles;
     }
 
     /**

@@ -65,8 +65,8 @@ Prüfintervall                       | Abstand der automatischen Prüfung in Tag
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Palette                             | Nuance der 7 Farben von WwxTileVisu (Grün, Blau, Gelb, Orange, Rot, Violett, Grau), vorbelegt mit den Standardfarben von `wwx.css`. Ausgeliefert wird nur, was vom Standard abweicht; transparent = Standardfarbe. Gedacht für Nuancen, z. B. ein etwas dunkleres Grün, nicht für andere Farbtöne.
-Rollen                              | Welche Farbe für welche Bedeutung steht (Alle, Fehler, Ereignis, Warnung, Info, OK, Neutral; Klassen `is-…`), die Spalte _Wo zu sehen_ nennt je Rolle ein Beispiel: eine Palettenfarbe; ist eine eigene Farbe gesetzt, hat sie Vorrang. Vorbelegt mit der Zuordnung aus `wwx.css`. Alle Fehlerzustände (Knöpfe, Badges, `wwx-alert`, `wwx-state`, Bänder von Range und Spark) nutzen die Rolle Fehler (`--wwx-error`), Warnungen und OK-Zustände entsprechend ihre Rollen.
+Palette                             | Nuance der 7 Farben von WwxTileVisu (Grün, Blau, Gelb, Orange, Rot, Violett, Grau), vorbelegt mit den Standardfarben von `wwx.css`. Ausgeliefert wird nur, was vom Standard abweicht; transparent = Standardfarbe. Gedacht für Nuancen, z. B. ein etwas dunkleres Grün, nicht für andere Farbtöne. _Palette auf Standard zurücksetzen_ trägt wieder alle Standardfarben ein, wirksam mit _Änderungen übernehmen_.
+Rollen                              | Welche Farbe für welche Bedeutung steht (Alle, Fehler, Ereignis, Warnung, Info, OK, Neutral; Klassen `is-…`), die Spalte _Wo zu sehen_ nennt je Rolle ein Beispiel: eine Palettenfarbe; ist eine eigene Farbe gesetzt, hat sie Vorrang. Vorbelegt mit der Zuordnung aus `wwx.css`. Alle Fehlerzustände (Knöpfe, Badges, `wwx-alert`, `wwx-state`, Bänder von Range und Spark) nutzen die Rolle Fehler (`--wwx-error`), Warnungen und OK-Zustände entsprechend ihre Rollen. _Rollen auf Standard zurücksetzen_ stellt die Zuordnung aus `wwx.css` wieder her und entfernt eigene Farben, wirksam mit _Änderungen übernehmen_.
 Fehlerfarbe des Designs             | Schalter: Die Rolle Fehler nimmt die Fehlerfarbe des Visualisierungs-Designs (`--error-color`). Liefert das Design keine, gilt die Zuordnung der Rolle Fehler aus der Liste.
 Kontrastschwelle                    | Schieberegler 50–90 %: bis zu dieser Helligkeit einer Farbfläche ist die Schrift hell, darüber dunkel (`--wwx-contrast-l`). 72 % ist der Standard, kleinere Werte (z. B. 60 %) ergeben mehr dunkle Schrift auf hellen Farben und damit besser lesbaren Text.
 
@@ -111,7 +111,7 @@ Das Modul stellt keine direkten Funktionsaufrufe zur Verfügung.
 
 ### 9. Versionshistorie
 
-v1.0.20261210
+v1.0.20261212
 
 * _NEU_: Initialversion
 

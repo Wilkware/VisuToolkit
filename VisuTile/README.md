@@ -102,7 +102,7 @@ if ($key === 'heizung') {
 WWXVT_SetContent(12345, '<div class="wwx-bar">…</div>');
 ```
 
-Antwort an `wwx.js`: `ok` (Fehler färbt den Knopf in der Fehlerfarbe, Meldung als Tooltip), `skipped` (Sperrzeit), `message`.
+Antwort an `wwx.js`: `ok` (Fehler färbt den Knopf in der Fehlerfarbe, Meldung als Tooltip), `skipped` (Sperrzeit), `message`. Ein abgewiesener Klick (kein Zielskript, unbekannter Schlüssel, Wert nicht erlaubt) erscheint nur am Knopf und im Debug (`ProcessClick` mit Schlüssel, Argumenten und Antwort), nicht im Meldungsfenster.
 
 Bricht das Zielskript mit einem Fehler ab, meldet die Kachel „Skriptfehler“ (Ausgabe im Debug und als Warnung im Meldungsfenster). Eine eigene Meldung am Knopf geht über eine Exception:
 
@@ -116,7 +116,7 @@ if (!$online) {
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Objekte                             | Zuordnung Schlüssel → Objekt (Variable, Instanz, Kategorie …). Ein Element mit `data-open="schluessel"` öffnet das Objekt als maximierte Kachel. Das Objekt muss von der Startkategorie der Visualisierung aus erreichbar sein.
+Objekte                             | Zuordnung Schlüssel → Objekt (Variable, Instanz, Kategorie …). Ein Element mit `data-open="schluessel"` öffnet das Objekt als maximierte Kachel. Das Objekt muss von der Startkategorie der Visualisierung aus erreichbar sein. Zeilen ohne Schlüssel oder Objekt werden beim Übernehmen als Warnung im Meldungsfenster gemeldet.
 
 Die Kachel gibt die Zuordnung als `wwx.objects` an `wwx.js` weiter, im Inhalt stehen nur die Schlüssel. Schlüssel ohne Objekt sind in der Kachel gesperrt (mit Hinweis).
 
@@ -163,7 +163,7 @@ Setzt den Inhalt der Kachel (nur bei Quelle _Skript_). `$Content` ist reiner Inh
 
 ### 9. Versionshistorie
 
-v1.0.20261210
+v1.0.20261212
 
 * _NEU_: Initialversion
 

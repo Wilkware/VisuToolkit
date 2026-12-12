@@ -18,7 +18,7 @@ Folgende Module beinhaltet diese Bibliothek:
 
 ## 📜 Historie
 
-- 20261210: Initialversion
+- 20261212: Initialversion
 
 ## 🙏 Danksagung
 
