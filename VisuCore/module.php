@@ -694,12 +694,33 @@ class VisuCore extends IPSModuleStrict
     {
         $download = $this->ReadDownload();
         if (($download === null) || $this->HasNewerDownload()) {
+            $this->NoteBundledVersion();
             return;
         }
         $this->WriteAttributeString('Download', '');
         $this->SendDebug(__FUNCTION__, sprintf('Downloaded version %s discarded, bundled version %s is the same or newer.', $download['Version'], $this->GetBundledVersion()), 0);
         // The last result (e.g. "New version ... has been installed") no longer describes the active files
         $this->SaveResult('Version %s is now bundled with the module, the downloaded version has been removed.', [$this->GetBundledVersion()], null);
+    }
+
+    /**
+     * Replaces the last result if the bundled version has changed since it was saved (module update),
+     * otherwise it would still report e.g. "Version 1.16 is up to date" next to the new bundled version.
+     * Results saved before the bundled version was stored count as changed.
+     *
+     * @return void
+     */
+    private function NoteBundledVersion(): void
+    {
+        $check = json_decode($this->ReadAttributeString('LastCheck'), true);
+        if (!is_array($check) || !is_int($check['Time'] ?? null)) {
+            return;
+        }
+        $bundled = $this->GetBundledVersion();
+        if (($check['Bundled'] ?? null) === $bundled) {
+            return;
+        }
+        $this->SaveResult('Version %s is now bundled with the module.', [$bundled], null);
     }
 
     /**
@@ -934,6 +955,7 @@ class VisuCore extends IPSModuleStrict
             'Time'        => $time,
             'Text'        => $format,
             'Args'        => $args,
+            'Bundled'     => $this->GetBundledVersion(),
         ]));
         $text = vsprintf($format, $args);
         $this->LogDebug(__FUNCTION__, $text);

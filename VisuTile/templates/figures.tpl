@@ -44,7 +44,11 @@ if (isset($_IPS['KEY'])) {
 
 // ---------- 2. Read values ----------
 $read = fn (array $item): float => ($item['id'] > 0) ? (float) GetValue($item['id']) : (float) $item['sample'];
-$format = fn (float $value): string => number_format($value, (floor($value) == $value) ? 0 : 1, ',', '.');
+// Numbers: raw value in data-wwx-number, wwx.js shows it in the language of the visu (1.950,5 / 1,950.5)
+$format = function (float $value): string {
+    $digits = (floor($value) == $value) ? 0 : 1;
+    return '<span data-wwx-number="' . $value . '" data-wwx-digits="' . $digits . '">' . number_format($value, $digits, ',', '.') . '</span>';
+};
 
 // Points of the curve: from the archive if a logged variable is set, otherwise a sample curve
 $points = [];

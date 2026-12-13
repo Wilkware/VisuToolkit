@@ -3,7 +3,7 @@
 [![Home](https://img.shields.io/badge/Home-wilkware.de-0b1830.svg?style=flat-square)](https://wilkware.de/module/visutoolkit/)
 [![Version](https://img.shields.io/badge/Symcon-PHP--Modul-red.svg?style=flat-square)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 [![Product](https://img.shields.io/badge/Symcon%20Version-9.1-blue.svg?style=flat-square)](https://www.symcon.de/produkt/)
-[![Version](https://img.shields.io/badge/Modul%20Version-1.0-orange.svg?style=flat-square)](https://github.com/Wilkware/VisuToolkit)
+[![Version](https://img.shields.io/badge/Modul%20Version-1.1-orange.svg?style=flat-square)](https://github.com/Wilkware/VisuToolkit)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg?style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![Actions](https://img.shields.io/github/actions/workflow/status/wilkware/VisuToolkit/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/Wilkware/VisuToolkit/actions)
 
@@ -110,6 +110,11 @@ Es ist keine weitere Steuerung oder gesonderte Darstellung integriert.
 Das Modul stellt keine direkten Funktionsaufrufe zur Verfügung.
 
 ### 9. Versionshistorie
+
+v1.1.20261213
+
+* _NEU_: Mitgeliefert wird WwxTileVisu v1.17.20261213 (`data-wwx-number` für Zahlen in der Sprache der Visu, Fehlerhinweis auf Touch-Geräten)
+* _FIX_: Nach einem Modul-Update mit neuer mitgelieferter Version zeigte „Letztes Ergebnis“ weiter die alte Prüfung (z. B. „Version 1.16 ist aktuell“), jetzt steht dort, welche Version neu mitgeliefert wird
 
 v1.0.20261212
 

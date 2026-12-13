@@ -437,7 +437,9 @@ class VisuTile extends IPSModuleStrict
      */
     public function GetVisualizationTile(): string
     {
-        [$head, $body] = $this->SplitDocument($this->GetSourceContent());
+        $content = $this->GetSourceContent();
+        [$head, $body] = $this->SplitDocument($content);
+        $lang = $this->GetLanguage($content);
 
         $assets = $this->RequestAssets();
         if ($assets === null) {
@@ -458,7 +460,8 @@ class VisuTile extends IPSModuleStrict
         }
 
         $config = (string) json_encode(['head' => md5($head)]);
-        return '<!doctype html><html><head><meta charset="utf-8">'
+        // Language for wwx.js (texts, numbers, slider values), otherwise it would follow the browser
+        return '<!doctype html><html lang="' . htmlspecialchars($lang) . '"><head><meta charset="utf-8">'
             // The module tile lives below /visu/<ID>: relative paths like ./user/x.png work as in the HTML box
             . '<base href="/">'
             // Margins of the tile: Symcon 9.1 passes them as URL parameters only, newer versions as variables
@@ -910,6 +913,23 @@ class VisuTile extends IPSModuleStrict
     private function ReloadTiles(): void
     {
         $this->UpdateVisualizationValue((string) json_encode(['reload' => true]));
+    }
+
+    /**
+     * Language of the tile document for wwx.js: the lang attribute of the content's own <html> tag,
+     * otherwise the system language of Symcon (de_DE -> de-DE).
+     *
+     * @param string $html Content of the source
+     *
+     * @return string Language tag, e.g. de-DE
+     */
+    private function GetLanguage(string $html): string
+    {
+        if (preg_match('~<html\b[^>]*\blang\s*=\s*["\']?([A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*)(?=["\'\s>])~i', $html, $match)) {
+            return $match[1];
+        }
+        $system = str_replace('_', '-', (string) IPS_GetSystemLanguage());
+        return preg_match('/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/', $system) ? $system : 'de-DE';
     }
 
     /**

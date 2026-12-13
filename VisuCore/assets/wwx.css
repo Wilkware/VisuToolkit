@@ -12,7 +12,7 @@
  * @copyright     2026 Heiko Wilknitz
  * @link          https://wilkware.de
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
- * @version       1.16.20261211
+ * @version       1.17.20261213
  * 
  */
 
@@ -439,6 +439,41 @@ body:has(> .wwx-scroll) {
 .wwx-alert {
     font-weight: 600;
     color: var(--wwx-error);
+}
+
+/**
+ * Error hint (since v1.17): created by wwx.js when a click fails on touch (no tooltip there),
+ * placed next to the element for a few seconds; own use: wwx.hint('Text', element).
+ */
+.wwx-hint {
+    position: fixed;
+    z-index: 10;
+    box-sizing: border-box;
+    max-width: calc(100% - 12px);
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: rgb(255, 255, 255);
+    background-color: var(--wwx-error);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .2s, visibility .2s;
+}
+
+.wwx-hint.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wwx-hint {
+        transition: none;
+    }
 }
 
 .wwx-note {

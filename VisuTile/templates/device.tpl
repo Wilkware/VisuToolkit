@@ -70,6 +70,9 @@ foreach ($values as $name => $value) {
 $off = ($state['cmd'] === 1);
 $label = [0 => 'Läuft', 1 => 'Aus', 2 => 'Pausiert', 3 => 'Läuft'][$state['cmd']] ?? 'Unbekannt';
 $color = [0 => 'is-ok', 1 => 'is-neutral', 2 => 'is-warning', 3 => 'is-ok'][$state['cmd']] ?? 'is-neutral';
+// Numbers: raw value in data-wwx-number, wwx.js shows it in the language of the visu (1.950,5 / 1,950.5)
+$number = fn (float $value, int $digits): string => '<span data-wwx-number="' . $value . '" data-wwx-digits="' . $digits . '">'
+    . number_format($value, $digits, ',', '.') . '</span>';
 
 // ---------- 3. Build the content ----------
 // Picture: replace it with your own, e.g. '/user/waschmaschine.png' (one picture is enough, 'off' grays it out)
@@ -97,8 +100,8 @@ $html .= '<div class="wwx-progress' . ($off ? ' off' : '') . '" style="--wwx-pro
 
 // Key figures below
 $html .= '<div class="wwx-kpi" style="--wwx-kpi-min: 80px">'
-    . '<div><span class="wwx-kpi-label">Leistung</span><b>' . number_format((float) $show['power'], 0, ',', '.') . '<small> W</small></b></div>'
-    . '<div><span class="wwx-kpi-label">Energie</span><b>' . number_format((float) $show['energy'], 2, ',', '.') . '<small> kWh</small></b></div>'
+    . '<div><span class="wwx-kpi-label">Leistung</span><b>' . $number((float) $show['power'], 0) . '<small> W</small></b></div>'
+    . '<div><span class="wwx-kpi-label">Energie</span><b>' . $number((float) $show['energy'], 2) . '<small> kWh</small></b></div>'
     . '</div>';
 
 $html .= '</div></div>';

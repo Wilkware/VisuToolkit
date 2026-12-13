@@ -2,8 +2,9 @@
  * wwx.js
  *
  * Injection script for loading the stylesheet for the Tile Visu, plus small
- * helpers for tiles: refresh/action badges, stepper, slider, open an object, browser filter and relative times.
- * Runs in its own scope; public API: window.wwx (filter, times, theme, init, send, open, objects, text, version, api) and wwxFilter().
+ * helpers for tiles: refresh/action badges, stepper, slider, open an object, browser filter, relative times, numbers
+ * and error hints on touch.
+ * Runs in its own scope; public API: window.wwx (filter, times, numbers, hint, theme, init, send, open, objects, text, version, api) and wwxFilter().
  *
  * https://github.com/wilkware/WwxTileVisu
  *
@@ -12,7 +13,7 @@
  * @copyright     2026 Heiko Wilknitz
  * @link          https://wilkware.de
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
- * @version       1.16.20261211
+ * @version       1.17.20261213
  *
 **/
 
@@ -20,7 +21,7 @@
 
 // Version of wwx.js and wwx.css (must match '@version' in both headers) and the major version of the public
 // API (window.wwx, the 'wwx-' classes, the answer {ok, skipped, message}); API only changes on breaking changes.
-var VERSION = '1.16.20261211';
+var VERSION = '1.17.20261213';
 var API = 1;
 
 // UI texts (German or English by page/browser language), override in a tile e.g.: wwx.text.of = 'aus';
@@ -104,6 +105,51 @@ function wwxSend(key, args) {
     }
 }
 
+// Error hint (since v1.17): on touch there is no tooltip, so a failed click would only show the error color.
+// After a touch or pen input the message (the title of the element) appears for a few seconds as a hint
+// next to the element; a tap anywhere closes it. With mouse and keyboard the tooltip stays the only hint.
+// wwx.hint(text, el) shows it in every case, e.g. for errors of the tile's own script (el optional).
+var WWX_HINT = 3500; // ms
+var wwxPointer = '';
+document.addEventListener('pointerdown', function (e) {
+    wwxPointer = e.pointerType || '';
+    var box = document.querySelector('.wwx-hint.show');
+    if (box) box.classList.remove('show');
+}, true);
+function wwxTouch() {
+    if (wwxPointer) return wwxPointer !== 'mouse';
+    return !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+}
+function wwxHint(text, el) {
+    if (!text || !document.body) return;
+    var box = document.querySelector('.wwx-hint');
+    if (!box) {
+        box = document.createElement('div');
+        box.className = 'wwx-hint';
+        box.setAttribute('role', 'alert');
+        document.body.appendChild(box);
+    }
+    box.textContent = text;
+    box.style.left = '0px';
+    box.style.top = '0px';
+    box.classList.add('show');
+    var w = root.clientWidth, h = root.clientHeight, gap = 6;
+    var b = box.getBoundingClientRect();
+    var r = (el && el.getBoundingClientRect) ? el.getBoundingClientRect() : {left: 0, right: w, top: h, bottom: h};
+    var x = Math.max(gap, Math.min(w - b.width - gap, (r.left + r.right - b.width) / 2));
+    var y = (r.top - b.height - gap >= gap) ? r.top - b.height - gap : Math.min(h - b.height - gap, r.bottom + gap);
+    box.style.left = Math.round(x) + 'px';
+    box.style.top = Math.round(Math.max(gap, y)) + 'px';
+    clearTimeout(box.wwxTimer);
+    box.wwxTimer = setTimeout(function () { box.classList.remove('show'); }, WWX_HINT);
+}
+// marks an element as failed: error color, message as tooltip and on touch as hint
+function wwxFail(el, text) {
+    el.classList.add('error');
+    el.title = text;
+    if (wwxTouch()) wwxHint(text, el);
+}
+
 // On the refresh icon and the start button (wwx-run, since v1.13) 'busy' lasts at least one turn
 // and always ends on a full turn, so a switch that answers within a few milliseconds is still seen to work.
 // Badges, buttons and the stepper value do not spin: 'busy' ends with the answer.
@@ -148,14 +194,10 @@ document.addEventListener('click', function (e) {
     var done = wwxBusy(btn);
     wwxSend(btn.getAttribute('data-refresh') || '', args)
         .then(function (d) {
-            if (!d || !d.ok) {
-                btn.classList.add('error');
-                btn.title = (d && d.message) || T.error;
-            }
+            if (!d || !d.ok) wwxFail(btn, (d && d.message) || T.error);
         })
         .catch(function () {
-            btn.classList.add('error');
-            btn.title = T.offline;
+            wwxFail(btn, T.offline);
         })
         .finally(done);
 });
@@ -198,14 +240,10 @@ function wwxStepSend(box) {
     var done = wwxBusy(val);
     wwxSend(box.getAttribute('data-refresh') || '', encodeURIComponent(name) + '=' + encodeURIComponent(box.getAttribute('data-value') || ''))
         .then(function (d) {
-            if (!d || !d.ok) {
-                val.classList.add('error');
-                val.title = (d && d.message) || T.error;
-            }
+            if (!d || !d.ok) wwxFail(val, (d && d.message) || T.error);
         })
         .catch(function () {
-            val.classList.add('error');
-            val.title = T.offline;
+            wwxFail(val, T.offline);
         })
         .finally(done);
 }
@@ -290,6 +328,7 @@ function wwxSlideSend(box) {
             box.title = text;
             box.setAttribute('data-error', '');
         }
+        if (wwxTouch()) wwxHint(text, box);
         box.wwxSent = undefined; // the same value may be sent again
     };
     var done = wwxBusy(box);
@@ -395,15 +434,19 @@ function wwxOpenState() {
 }
 document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-open]') : null;
-    if (!el || el.classList.contains('disabled')) return;
+    if (!el) return;
+    if (el.classList.contains('disabled')) {
+        // on touch say why nothing opens (the reason is only in the tooltip)
+        if (el.hasAttribute('data-noopen') && wwxTouch()) wwxHint(el.title, el);
+        return;
+    }
     var key = el.getAttribute('data-open') || '';
     if (wwxOpenBlock(key)) return;
     var open = (window.wwx && (typeof window.wwx.open === 'function')) ? window.wwx.open : wwxOpenSDK;
     try {
         open(key);
     } catch (x) {
-        el.classList.add('error');
-        el.title = T.error;
+        wwxFail(el, T.error);
     }
 });
 if (document.readyState === 'loading') {
@@ -554,19 +597,41 @@ if (document.readyState === 'loading') {
 }
 setInterval(wwxTimes, 60000);
 
+// Numbers (since v1.17): the tile writes the raw value and a fallback text, wwx.js formats it in the language
+// of the page/browser (decimal and thousands separator), like the value of a slider
+//   <b><span data-wwx-number="1950.5" data-wwx-digits="1">1.950,5</span><small> W</small></b>
+// data-wwx-number: number with a dot as decimal separator; data-wwx-digits (optional): fraction digits,
+// default the digits of data-wwx-number. The unit stays outside. A value that is not a number keeps its text.
+function wwxNumbers() {
+    document.querySelectorAll('[data-wwx-number]').forEach(function (e) {
+        var raw = String(e.getAttribute('data-wwx-number')).trim(), v = Number(raw);
+        if (raw === '' || !isFinite(v)) return;
+        var digits = parseInt(e.getAttribute('data-wwx-digits'), 10);
+        if (isNaN(digits)) digits = (raw.split('.')[1] || '').length;
+        digits = Math.max(0, Math.min(20, digits));
+        e.textContent = v.toLocaleString(LANG, {minimumFractionDigits: digits, maximumFractionDigits: digits});
+    });
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wwxNumbers);
+} else {
+    wwxNumbers();
+}
+
 // Init (since v1.12): what wwx.js does on load, again after the content of a tile was replaced
 // without reloading the page (e.g. a module tile): apply the filters, update relative times,
-// mark 'data-open' elements and draw the sliders (both since v1.15).
+// mark 'data-open' elements and draw the sliders (both since v1.15), format numbers (since v1.17).
 function wwxInit() {
     wwxFilterAll();
     wwxTimes();
+    wwxNumbers();
     wwxOpenState();
     wwxSlideAll();
 }
 
 // public API
 window.wwxFilter = wwxFilter;
-window.wwx = {filter: wwxFilter, times: wwxTimes, theme: wwxTheme, init: wwxInit, send: wwxSendHook, open: wwxOpenSDK, objects: {}, text: T,
+window.wwx = {filter: wwxFilter, times: wwxTimes, numbers: wwxNumbers, hint: wwxHint, theme: wwxTheme, init: wwxInit, send: wwxSendHook, open: wwxOpenSDK, objects: {}, text: T,
     version: VERSION, api: API};
 
 })();

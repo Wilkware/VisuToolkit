@@ -28,6 +28,7 @@ Erfahrungen aus der Umstellung von rund 60 HTML-Variablen (Tabellen, Listen, Wet
 
 * **Reiner Inhalt statt vollständigem Dokument:** kein `<!DOCTYPE>`, `<html>`, `<head>`, `<body>`. Styles und Skripte einfach vor bzw. nach den Inhalt schreiben. Vollständige Dokumente funktionieren, reiner Inhalt ist aber kürzer, eindeutig und löst nie ein Neuladen aus.
 * Altbestand wie `<style>…</style><body>…</body>` (ohne `<head>`) funktioniert ebenfalls: Styles und Skripte vor `<body>` werden mit dem Inhalt ausgetauscht.
+* **Sprache:** Die Kachel übernimmt die Sprache von Symcon für Zahlen und Zeiten, ein eigenes `<html lang="…">` im Inhalt (vollständiges Dokument) hat Vorrang.
 * Eigenes CSS und JS immer mit **Präfix** (`.mb-…`, `.sb-…`), damit sich Kacheln und `wwx.css` nicht in die Quere kommen.
 * Farben über die Theme- und Palettenvariablen (`--content-color`, `--card-color`, `--accent-color`, `--wwx-yellow` …), keine festen Grautöne. Hell **und** dunkel prüfen.
 * Wiederkehrendes (Tabellen, Badges, Knöpfe, Filter, Fußzeile, relative Zeiten) aus `wwx.css`/`wwx.js` nehmen, nicht nachbauen.
@@ -125,7 +126,7 @@ init();
 * Schlüssel, Parameter und erlaubte Werte stehen im Formular der Kachel. Das Zielskript prüft die Werte trotzdem noch einmal.
 * Das Zielskript erhält `$_IPS['KEY']` und `$_IPS['ARGS']`, ändert, was zu ändern ist, und **zeichnet den Inhalt neu**. Das Ergebnis kommt mit dem neuen Inhalt in die Kachel.
 * Bedienelemente nur ausgeben, wenn die Aktion gerade Sinn ergibt (z. B. „Zurücksetzen“ nur bei gesetztem Zustand).
-* Fehler mit eigener Meldung: `throw new Exception('…')` → Tooltip am Knopf. Auf Touch-Geräten (iPhone, Tablet) ist ein Tooltip nicht zu sehen. Wichtige Fehler darum zusätzlich im Inhalt zeigen, z. B. eine Zeile mit `wwx-alert` oben in der Kachel, die das Skript beim nächsten Neuzeichnen wieder weglässt.
+* Fehler mit eigener Meldung: `throw new Exception('…')` → Fehlerfarbe und Tooltip am Knopf, auf Touch-Geräten (iPhone, Tablet) zeigt wwx.js die Meldung zusätzlich einige Sekunden als Hinweis am Element. Eine eigene Anzeige ist dafür nicht nötig. Für Fehler ohne Klick (z. B. Gerät nicht erreichbar beim Neuzeichnen) eine Zeile mit `wwx-alert` im Inhalt zeigen.
 * Ein Parameter in `data-args`, der für den Schlüssel nicht im Formular steht (auch ein Tippfehler wie `filtr=1`), weist den Klick mit „Unbekannter Parameter“ ab.
 * Destruktives (Zurücksetzen, Löschen) per zweitem Tippen oder Rückfrage absichern.
 * Sperrzeit (Standard 30 s): gilt nur für Klicks **ohne** Argumente, also typischerweise den Aktualisieren-Knopf ↻. Für teure Aktualisierungen (Abruf aus dem Internet) einige Sekunden lassen, sonst 0. Aktionen mit Argumenten werden nie gesperrt.
@@ -159,7 +160,8 @@ IPS_ApplyChanges($tile);
 * **Bausteine** aus der Übersicht in [HTML aufbauen](#user-content-2-html-aufbauen) bzw. dem Design-Leitfaden nehmen, nicht aus den Kommentaren in `wwx.css`/`wwx.js` zusammensuchen.
 * **Schlüssel zuerst eintragen:** Jeder Schlüssel aus `data-refresh` und jeder Parameter aus `data-args` muss in der Schlüssel-Liste stehen, sonst weist die Kachel den Klick ab.
 * **Fehlersuche** über den Debug der Instanz: `ProcessClick` zeigt Schlüssel, Argumente und Antwort, Klicks lassen sich ohne Visualisierung auslösen (siehe [Testen](#user-content-9-testen)).
-* **Fehler sichtbar machen:** Meldungen aus Exceptions erscheinen nur als Tooltip, auf Touch-Geräten zusätzlich als `wwx-alert` im Inhalt zeigen (siehe [Bedienung aus der Kachel](#user-content-5-bedienung-aus-der-kachel)).
+* **Fehler sichtbar machen:** Meldungen aus Exceptions erscheinen als Tooltip, auf Touch-Geräten automatisch als Hinweis am Element. Kein eigenes `wwx-alert` dafür bauen (siehe [Bedienung aus der Kachel](#user-content-5-bedienung-aus-der-kachel)).
+* **Zahlen** mit Nachkommastellen als `<span data-wwx-number="1950.5" data-wwx-digits="1">1.950,5</span>` ausgeben, wwx.js zeigt sie in der Sprache der Visu.
 * **Mehrere Geräte in einer Kachel:** je Gerät ein Kopf mit `wwx-kpi` (Symbol, Name, Zustand), darunter die Bedienzeilen.
 
 ### 9. Testen

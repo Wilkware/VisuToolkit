@@ -3,7 +3,7 @@
 [![Home](https://img.shields.io/badge/Home-wilkware.de-0b1830.svg?style=flat-square)](https://wilkware.de/module/visutoolkit/)
 [![Version](https://img.shields.io/badge/Symcon-PHP--Modul-red.svg?style=flat-square)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 [![Product](https://img.shields.io/badge/Symcon%20Version-9.1-blue.svg?style=flat-square)](https://www.symcon.de/produkt/)
-[![Version](https://img.shields.io/badge/Modul%20Version-1.0-orange.svg?style=flat-square)](https://github.com/Wilkware/VisuToolkit)
+[![Version](https://img.shields.io/badge/Modul%20Version-1.1-orange.svg?style=flat-square)](https://github.com/Wilkware/VisuToolkit)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg?style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![Actions](https://img.shields.io/github/actions/workflow/status/wilkware/VisuToolkit/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/Wilkware/VisuToolkit/actions)
 
@@ -166,6 +166,7 @@ Die Kachel zeigt den Inhalt aus Skript oder HTML-Variable mit den Stilen von Wwx
 
 * Der Inhalt kann reiner Inhalt (z. B. `<div class="wwx-bar">…</div>`) oder ein vollständiges Dokument sein.
 * Ändert sich der Inhalt, tauscht die Kachel nur den Inhalt aus, ohne neu zu laden.
+* Die Kachel übernimmt die Sprache von Symcon für Zahlen und Zeiten, ein eigenes `<html lang="…">` im Inhalt (vollständiges Dokument) hat Vorrang.
 * Die Ränder der Kachel (oben, seitlich, unten) kommen von Symcon. Für Inhalte, die die ganze Kachel füllen sollen (z. B. SVG-Grafiken), lassen sie sich pro Kachel im Inhalt abschalten oder ändern:
 
 ```html
@@ -197,13 +198,15 @@ Setzt den Inhalt der Kachel (nur bei Quelle _Skript_). `$Content` ist reiner Inh
 
 ### 9. Versionshistorie
 
-Nächste Version
+v1.1.20261213
 
 * _NEU_: Ein Klick mit einem Parameter, der für den Schlüssel nicht eingetragen ist, wird mit „Unbekannter Parameter“ abgewiesen (bisher wurde der Parameter still verworfen)
 * _NEU_: Das Formular zeigt den Zeitpunkt des letzten Aufrufs von `WWXVT_SetContent`
 * _NEU_: „Skript aus Vorlage anlegen“ bietet neue Vorlagen (Liste, Bedienung, Kennzahlen, Gerät, Leer) mit einheitlichem Aufbau, trägt Schlüssel samt Parametern und erlaubten Werten ein, trägt das neue Skript als Zielskript ein und warnt, wenn schon ein Skript die Kachel füllt
 * _NEU_: Beispiel für Schlüssel und Parameter im Formular
 * _FIX_: Neuer Inhalt, der kommt, während ein Schieberegler gezogen wird, wartet jetzt bis zum Loslassen. Bisher sprang der Regler zurück und schickte den Zwischenwert ab
+* _NEU_: Die Kachel gibt ihrer Seite die Sprache von Symcon mit (`<html lang>`, ein eigenes `lang` im Inhalt hat Vorrang), Zahlen und Texte von wwx.js folgen damit der Systemsprache statt dem Browser
+* _NEU_: Vorlagen _Kennzahlen_ und _Gerät_ geben Zahlen mit `data-wwx-number` aus
 * _NEU_: Doku: Link auf den Design-Leitfaden, Ränder abschalten (`--wwx-body-margin`), Inline-SVG ohne Scrollbalken, Best Practice um Bausteine und Anlegen per Skript/KI-Agent ergänzt
 
 v1.0.20261212

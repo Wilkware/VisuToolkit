@@ -60,4 +60,37 @@ class SplitDocumentTest extends TestCase
             ],
         ];
     }
+
+    /**
+     * Checks the language of the tile document (VisuTile::GetLanguage).
+     *
+     * @param string $html     Content of the source
+     * @param string $expected Expected language tag
+     *
+     * @return void
+     */
+    #[DataProvider('languageProvider')]
+    public function testGetLanguage(string $html, string $expected): void
+    {
+        $tile = (new ReflectionClass(VisuTile::class))->newInstanceWithoutConstructor();
+        $method = new ReflectionMethod(VisuTile::class, 'GetLanguage');
+        $this->assertSame($expected, $method->invoke($tile, $html));
+    }
+
+    /**
+     * Returns content with the expected language (the stubs report the system language de_DE).
+     *
+     * @return array<string,array{0:string,1:string}> Content and language tag by name
+     */
+    public static function languageProvider(): array
+    {
+        return [
+            'plain content uses the system language' => ['<div>x</div>', 'de-DE'],
+            'document without lang'                  => ['<!doctype html><html><head></head><body>x</body></html>', 'de-DE'],
+            'own lang wins'                          => ['<html lang="en"><body>x</body></html>', 'en'],
+            'own lang with region, single quotes'    => ["<html class='a' lang='en-GB'><body>x</body></html>", 'en-GB'],
+            'invalid lang is ignored'                => ['<html lang="&quot;><x"><body>x</body></html>', 'de-DE'],
+            'no partial match'                       => ['<html lang="english"><body>x</body></html>', 'de-DE'],
+        ];
+    }
 }
