@@ -47,6 +47,26 @@ class VisuTile extends IPSModuleStrict
     /** Ident of the content script created from the template below the instance */
     private const SCRIPT_IDENT = 'Content';
 
+    /**
+     * Templates for the content script: file templates/<name>.tpl, caption in the form (translated) and the keys
+     * the template uses as key => [parameter => allowed values], which are added to the key list (a key without
+     * parameters gets one row with the key only). A new template only needs its file and an entry here.
+     * All templates share one structure (checked by tests/TemplatesTest.php): header 'Visu Tile - template "…"'
+     * with the line 'Keys of this template: …', the sections 1. Clicks, 2. Read values, 3. Build the content,
+     * 4. Send it to the tile and Next steps with the links.
+     */
+    private const TEMPLATES = [
+        'system'   => ['Caption' => 'System info (with refresh button)', 'Keys' => ['refresh' => []]],
+        'list'     => ['Caption' => 'List (filter, search, counter, footer)', 'Keys' => ['refresh' => []]],
+        'controls' => ['Caption' => 'Controls (buttons, switch, stepper, slider)', 'Keys' => ['control' => ['mode' => '0, 1, 2', 'power' => '0, 1', 'pre' => '-1, 0, 5, 10, 15, 30', 'level' => '0-100']]],
+        'figures'  => ['Caption' => 'Key figures (values, target ranges, curve)', 'Keys' => ['refresh' => []]],
+        'device'   => ['Caption' => 'Device (picture, state, control, progress)', 'Keys' => ['device' => ['cmd' => '0, 1, 2, 3', 'pv' => '0, 1']]],
+        'empty'    => ['Caption' => 'Empty (structure only)', 'Keys' => []],
+    ];
+
+    /** Buffer: run the content script once after the next apply (created from a template that needs new keys) */
+    private const BUFFER_RUN_AFTER_APPLY = 'RunAfterApply';
+
     /** Full screen shows the HTML content */
     private const FULLSCREEN_HTML = 0;
 
@@ -97,6 +117,8 @@ class VisuTile extends IPSModuleStrict
 
         // Last content sent by the script (source script), kept across restarts
         $this->RegisterAttributeString('Content', '');
+        // Time of the last call of SetContent, shown in the form
+        $this->RegisterAttributeInteger('LastCall', 0);
 
         // HTML in the tile, also in full screen (2 = since Symcon 9.1)
         $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN);
@@ -140,12 +162,40 @@ class VisuTile extends IPSModuleStrict
 
         // Content
         $source = $this->ReadPropertyInteger('Source');
-        foreach (['SourceVariable' => self::SOURCE_VARIABLE, 'HintVariable' => self::SOURCE_VARIABLE, 'HintScript' => self::SOURCE_SCRIPT] as $name => $visible) {
+        foreach (['SourceVariable' => self::SOURCE_VARIABLE, 'HintVariable' => self::SOURCE_VARIABLE, 'HintScript' => self::SOURCE_SCRIPT, 'LastCall' => self::SOURCE_SCRIPT] as $name => $visible) {
             $this->ModifyFormElement($form['elements'], $name, function (array &$element) use ($source, $visible): void
             {
                 $element['visible'] = ($source === $visible);
             });
         }
+        $lastCall = $this->ReadAttributeInteger('LastCall');
+        $caption = sprintf($this->Translate('Last call: %s'), ($lastCall > 0) ? date('d.m.Y H:i:s', $lastCall) : $this->Translate('none yet'));
+        $this->ModifyFormElement($form['elements'], 'LastCall', function (array &$element) use ($caption): void
+        {
+            $element['caption'] = $caption;
+        });
+
+        // Templates of the content script; warning if a script already fills the tile (both would overwrite each other)
+        $options = [];
+        foreach (self::TEMPLATES as $name => $template) {
+            $options[] = ['caption' => $this->Translate($template['Caption']), 'value' => $name];
+        }
+        $warning = (($lastCall > 0) || ($this->ReadAttributeString('Content') !== ''))
+            ? sprintf($this->Translate('This tile is already filled by a script (last call: %s). Both scripts would overwrite each other – create anyway?'), ($lastCall > 0) ? date('d.m.Y H:i:s', $lastCall) : $this->Translate('unknown'))
+            : '';
+        $this->ModifyFormElement($form['actions'], 'TemplateButton', function (array &$element) use ($source, $options, $warning): void
+        {
+            $element['visible'] = ($source === self::SOURCE_SCRIPT);
+            $this->ModifyFormElement($element['popup']['items'], 'Template', function (array &$select) use ($options): void
+            {
+                $select['options'] = $options;
+            });
+            $this->ModifyFormElement($element['popup']['items'], 'TemplateWarning', function (array &$label) use ($warning): void
+            {
+                $label['caption'] = $warning;
+                $label['visible'] = ($warning !== '');
+            });
+        });
 
         // Clicks: the console translates captions only, so translate the suffix here
         $suffix = $this->Translate('seconds');
@@ -246,8 +296,11 @@ class VisuTile extends IPSModuleStrict
         // Open tiles load the new configuration
         $this->ReloadTiles();
 
-        // Content script from the template: build the first content once the keys are applied
-        $this->RunContentScript(true);
+        // Content script from the template: build the content once the keys are applied (flag set by CreateScript),
+        // otherwise only if the tile has no content yet
+        $force = ($this->GetBuffer(self::BUFFER_RUN_AFTER_APPLY) === '1');
+        $this->SetBuffer(self::BUFFER_RUN_AFTER_APPLY, '');
+        $this->RunContentScript(!$force);
     }
 
     /**
@@ -310,9 +363,11 @@ class VisuTile extends IPSModuleStrict
                 $this->UpdateFormField('SourceVariable', 'visible', (int) $value === self::SOURCE_VARIABLE);
                 $this->UpdateFormField('HintVariable', 'visible', (int) $value === self::SOURCE_VARIABLE);
                 $this->UpdateFormField('HintScript', 'visible', (int) $value === self::SOURCE_SCRIPT);
+                $this->UpdateFormField('LastCall', 'visible', (int) $value === self::SOURCE_SCRIPT);
+                $this->UpdateFormField('TemplateButton', 'visible', (int) $value === self::SOURCE_SCRIPT);
                 return;
             case 'CreateScript':
-                $this->EchoMessage($this->CreateScript());
+                $this->EchoMessage($this->CreateScript((string) $value));
                 return;
             case 'QueryCore':
                 $assets = $this->RequestAssets();
@@ -344,6 +399,9 @@ class VisuTile extends IPSModuleStrict
             $this->LogMessage('Content ignored, the tile shows an existing variable.', KL_WARNING);
             return;
         }
+        // Time of the last call for the form (the calling script is not visible in the module context),
+        // also when the content did not change: so a script that still runs can be told from one that stopped
+        $this->WriteAttributeInteger('LastCall', time());
         if ($Content === $this->ReadAttributeString('Content')) {
             return;
         }
@@ -472,7 +530,7 @@ class VisuTile extends IPSModuleStrict
      * Checks key and values of a click against the key list, respects the lock time and starts the target script.
      *
      * The target script gets $_IPS['KEY'] and $_IPS['ARGS'] (JSON of the checked arguments), as with the web hook.
-     * Parameters that are not in the list are ignored, a value that is not allowed is rejected.
+     * A parameter that is not in the list or a value that is not allowed rejects the click.
      *
      * @param string $key   Key (data-refresh)
      * @param string $query Arguments as query string
@@ -489,16 +547,9 @@ class VisuTile extends IPSModuleStrict
         if (!isset($keys[$key])) {
             return ['ok' => false, 'skipped' => false, 'message' => $this->Translate('Unknown key')];
         }
-        parse_str($query, $values);
-        $args = [];
-        foreach ($keys[$key] as $name => $allowed) {
-            if (!isset($values[$name])) {
-                continue;
-            }
-            if (!is_string($values[$name]) || !$this->IsAllowedValue($values[$name], $allowed)) {
-                return ['ok' => false, 'skipped' => false, 'message' => $this->Translate('Invalid value')];
-            }
-            $args[$name] = $values[$name];
+        $args = $this->CheckArguments($query, $keys[$key]);
+        if (is_string($args)) {
+            return ['ok' => false, 'skipped' => false, 'message' => $this->Translate($args)];
         }
         $lock = $this->ReadPropertyInteger('LockTime');
         if (($args === []) && ($lock > 0) && ((time() - IPS_GetScript($script)['ScriptExecuted']) < $lock)) {
@@ -553,11 +604,16 @@ class VisuTile extends IPSModuleStrict
     }
 
     /**
-     * Creates the content script from the template below the instance (on request of the user) and runs it once.
+     * Creates the content script from a template below the instance (on request of the user) and runs it once.
+     *
+     * The new script is entered as target script and the keys of the template are added to the key list, both in
+     * the form only: the user applies them (no IPS_SetProperty), then ApplyChanges builds the first content.
+     *
+     * @param string $name Name of the template (key of TEMPLATES)
      *
      * @return string Translated result for the user
      */
-    private function CreateScript(): string
+    private function CreateScript(string $name): string
     {
         if ($this->ReadPropertyInteger('Source') !== self::SOURCE_SCRIPT) {
             return $this->Translate('The template is only for the source script.');
@@ -566,9 +622,12 @@ class VisuTile extends IPSModuleStrict
         if (is_int($existing)) {
             return $this->Translate('The content script already exists.');
         }
-        $template = @file_get_contents(__DIR__ . '/templates/content.tpl');
+        if (!isset(self::TEMPLATES[$name])) {
+            return $this->Translate('Unknown template.');
+        }
+        $template = @file_get_contents(__DIR__ . '/templates/' . $name . '.tpl');
         if ($template === false) {
-            $this->LogMessage('Template of the content script is missing.', KL_ERROR);
+            $this->LogMessage(sprintf('Template %s of the content script is missing.', $name), KL_ERROR);
             return $this->Translate('The template could not be read.');
         }
         $script = IPS_CreateScript(0);
@@ -579,17 +638,63 @@ class VisuTile extends IPSModuleStrict
         IPS_SetHidden($script, true);
         IPS_SetScriptContent($script, $template);
 
-        // The key of the refresh button must be applied before the script runs, otherwise ↻ fails at first
-        if (isset($this->GetKeys()['refresh'])) {
-            $this->RunContentScript(false);
-            return $this->Translate('The content script has been created below the instance and builds the content now.');
+        $message = [$this->Translate('The content script has been created below the instance.')];
+        // Enter the new script as target script, unless the user already chose another one that still exists
+        $current = $this->ReadPropertyInteger('TargetScript');
+        $target = ($current <= 1) || !IPS_ScriptExists($current);
+        if ($target) {
+            $this->UpdateFormField('TargetScript', 'value', $script);
+            $message[] = $this->Translate('It has been entered as target script.');
         }
-        // Add the key to the list in the form only; the user applies it (no IPS_SetProperty), then ApplyChanges runs the script
-        $rows = json_decode($this->ReadPropertyString('Keys'), true);
-        $rows = is_array($rows) ? $rows : [];
-        $rows[] = ['Key' => 'refresh', 'Parameter' => '', 'Values' => ''];
-        $this->UpdateFormField('Keys', 'values', (string) json_encode($rows));
-        return $this->Translate('The content script has been created below the instance and the key "refresh" has been added to the list of keys. Apply the changes to build the content.');
+        // Keys of the template must be applied before the script runs, otherwise its buttons fail at first
+        $added = $this->GetMissingKeyRows(self::TEMPLATES[$name]['Keys'], $this->GetKeys());
+        $missing = array_values(array_unique(array_column($added, 'Key')));
+        if ($added !== []) {
+            $rows = json_decode($this->ReadPropertyString('Keys'), true);
+            $rows = array_merge(is_array($rows) ? $rows : [], $added);
+            $this->UpdateFormField('Keys', 'values', (string) json_encode($rows));
+            // Run the new script once after the next apply, also if the tile still shows content of another script
+            $this->SetBuffer(self::BUFFER_RUN_AFTER_APPLY, '1');
+            $message[] = sprintf($this->Translate('The keys %s have been added to the list.'), implode(', ', $missing));
+            $message[] = $this->Translate('Apply the changes to build the content.');
+        } else {
+            $this->RunContentScript(false);
+            $message[] = $this->Translate('It builds the content now.');
+            if ($target) {
+                $message[] = $this->Translate('Apply the changes to keep the target script.');
+            }
+        }
+        return implode(' ', $message);
+    }
+
+    /**
+     * Returns the rows of the key list a template needs that are not in the list yet.
+     *
+     * A key without parameters needs one row with the key only, a key with parameters one row per parameter
+     * with its allowed values; rows that exist already (same key and parameter) are left out.
+     *
+     * @param array<string,array<string,string>>  $needed Keys of the template: key => [parameter => allowed values]
+     * @param array<string,array<string,list<string>>> $keys   Current key list (see GetKeys)
+     *
+     * @return list<array{Key:string,Parameter:string,Values:string}> Rows to add
+     */
+    private function GetMissingKeyRows(array $needed, array $keys): array
+    {
+        $rows = [];
+        foreach ($needed as $key => $parameters) {
+            if ($parameters === []) {
+                if (!isset($keys[$key])) {
+                    $rows[] = ['Key' => $key, 'Parameter' => '', 'Values' => ''];
+                }
+                continue;
+            }
+            foreach ($parameters as $parameter => $values) {
+                if (!isset($keys[$key][$parameter])) {
+                    $rows[] = ['Key' => $key, 'Parameter' => $parameter, 'Values' => $values];
+                }
+            }
+        }
+        return $rows;
     }
 
     /**
@@ -609,6 +714,34 @@ class VisuTile extends IPSModuleStrict
             $this->LogDebug(__FUNCTION__, 'Run content script #' . $script);
             IPS_RunScript($script);
         }
+    }
+
+    /**
+     * Checks the arguments of a click against the parameters allowed for its key.
+     *
+     * Every parameter of the click must be in the list (a typo like filtr=1 is rejected instead of being dropped),
+     * parameters of the list that the click does not send are left out.
+     *
+     * @param string                     $query      Arguments as query string
+     * @param array<string,list<string>> $parameters Allowed parameters of the key with their allowed values
+     *
+     * @return array<string,string>|string Checked arguments, or the reason for the rejection (not translated)
+     */
+    private function CheckArguments(string $query, array $parameters): array|string
+    {
+        parse_str($query, $values);
+        $args = [];
+        foreach ($values as $name => $value) {
+            $name = (string) $name;
+            if (!isset($parameters[$name])) {
+                return 'Unknown parameter';
+            }
+            if (!is_string($value) || !$this->IsAllowedValue($value, $parameters[$name])) {
+                return 'Invalid value';
+            }
+            $args[$name] = $value;
+        }
+        return $args;
     }
 
     /**

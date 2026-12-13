@@ -74,11 +74,12 @@
         }
     }
 
-    // While the tile is operated (click on a stepper or slider less than 1.5 s ago, a request of wwx.send still waits
-    // for its answer) no new content is inserted: it would overwrite the intermediate state in the browser (e.g. of a
-    // stepper). The latest content follows afterwards. Buttons, steppers and sliders all go through wwx.send, so the
-    // own markup (e.g. a class 'busy') does not matter.
+    // While the tile is operated (a slider is being dragged, a stepper or slider was used less than 1.5 s ago, a request
+    // of wwx.send still waits for its answer) no new content is inserted: it would overwrite the intermediate state in
+    // the browser (e.g. of a stepper) or replace a slider under the finger. The latest content follows afterwards.
+    // Buttons, steppers and sliders all go through wwx.send, so the own markup (e.g. a class 'busy') does not matter.
     var lastUse = 0;
+    var dragStart = 0;
     var pending = null;
     // Only steppers and sliders keep intermediate states in the browser; other clicks (badges, buttons)
     // are final with the answer of the click, so their content is shown right away
@@ -87,8 +88,32 @@
             lastUse = Date.now();
         }
     }, true);
+    // Slider: from touching it until the finger or mouse is released (the value is only sent on release),
+    // keyboard changes count as use as well
+    document.addEventListener('pointerdown', function (e) {
+        if (e.target.closest && e.target.closest('.wwx-slide')) {
+            dragStart = Date.now();
+        }
+    }, true);
+    document.addEventListener('input', function (e) {
+        if (e.target.closest && e.target.closest('.wwx-slide')) {
+            lastUse = Date.now();
+        }
+    }, true);
+    function dragEnd() {
+        if (dragStart !== 0) {
+            dragStart = 0;
+            lastUse = Date.now();
+        }
+    }
+    ['pointerup', 'pointercancel'].forEach(function (type) {
+        document.addEventListener(type, dragEnd, true);
+    });
+    window.addEventListener('blur', dragEnd);
     function inUse() {
-        return (Date.now() - lastUse < 1500) || (Object.keys(open).length > 0);
+        // a release that never arrives (e.g. outside the frame) holds the content back for at most 30 s
+        var dragging = (dragStart !== 0) && (Date.now() - dragStart < 30000);
+        return dragging || (Date.now() - lastUse < 1500) || (Object.keys(open).length > 0);
     }
     function later() {
         if (pending === null) {

@@ -11,8 +11,9 @@ Erfahrungen aus der Umstellung von rund 60 HTML-Variablen (Tabellen, Listen, Wet
 5. [Bedienung aus der Kachel](#user-content-5-bedienung-aus-der-kachel)
 6. [Webhooks](#user-content-6-webhooks)
 7. [Bestehende HTML-Variablen umstellen](#user-content-7-bestehende-html-variablen-umstellen)
-8. [Testen](#user-content-8-testen)
-9. [Checkliste](#user-content-9-checkliste)
+8. [Kachel per Skript oder KI-Agent anlegen](#user-content-8-kachel-per-skript-oder-ki-agent-anlegen)
+9. [Testen](#user-content-9-testen)
+10. [Checkliste](#user-content-10-checkliste)
 
 ### 1. So funktioniert die Kachel
 
@@ -20,7 +21,7 @@ Erfahrungen aus der Umstellung von rund 60 HTML-Variablen (Tabellen, Listen, Wet
 * Ein `<script>`, das schon im vorherigen Inhalt stand (gleicher Text), läuft **nicht erneut**. Ein geänderter Skripttext läuft im selben Dokument noch einmal (siehe [Eigenes JavaScript](#user-content-4-eigenes-javascript)).
 * Ändert sich der `<head>` eines vollständigen Dokuments, **lädt die Kachel komplett neu** (kurzes Flackern). Reiner Inhalt hat keinen Kopf und wird immer nur ausgetauscht.
 * Die Kachel sendet nur, wenn sich der Inhalt **wirklich ändert**: bei _Bestehende HTML-Variable_ nur bei geändertem Wert, bei `WWXVT_SetContent` nur bei anderem Text als zuletzt. Das Skript muss das also nicht selbst prüfen; bei einer HTML-Variable spart ein eigener Vergleich nur das Schreiben der Variable.
-* Während ein Stepper oder Schieberegler bedient wird (bis 1,5 s nach dem letzten Klick) oder ein Klick noch auf Antwort wartet, hält die Kachel neuen Inhalt kurz zurück und zeigt danach den neuesten.
+* Während ein Schieberegler gezogen wird (vom Berühren bis zum Loslassen), ein Stepper oder Schieberegler bedient wird (bis 1,5 s nach dem letzten Klick) oder ein Klick noch auf Antwort wartet, hält die Kachel neuen Inhalt kurz zurück und zeigt danach den neuesten.
 * `wwx.js`/`wwx.css` kommen von der Zentrale. Eine eigene Einbindung im Inhalt wird herausgefiltert und darf daher stehen bleiben, z. B. wenn dieselbe Variable auch noch als HTML-Box/Webinhalt angezeigt wird.
 
 ### 2. HTML aufbauen
@@ -31,6 +32,27 @@ Erfahrungen aus der Umstellung von rund 60 HTML-Variablen (Tabellen, Listen, Wet
 * Farben über die Theme- und Palettenvariablen (`--content-color`, `--card-color`, `--accent-color`, `--wwx-yellow` …), keine festen Grautöne. Hell **und** dunkel prüfen.
 * Wiederkehrendes (Tabellen, Badges, Knöpfe, Filter, Fußzeile, relative Zeiten) aus `wwx.css`/`wwx.js` nehmen, nicht nachbauen.
 
+**Bausteine im Überblick.** Aufbau, Varianten und Beispiele stehen im [Design-Leitfaden](https://github.com/Wilkware/WwxTileVisu/blob/main/docs/de/DESIGN.md) von WwxTileVisu. Live ausprobieren lassen sie sich auf der Demoseite `examples/demo.html`, ohne Symcon und mit Umschaltern für Hell/Dunkel, Akzentfarbe, Kontrast und Sprache: [Repository als ZIP laden](https://github.com/Wilkware/WwxTileVisu/archive/refs/heads/main.zip), entpacken und die Datei lokal im Browser öffnen. Auf GitHub angeklickt zeigt sie nur den Quelltext, einzeln heruntergeladen fehlt ihr `wwx.js`.
+
+Baustein | Wofür
+-------- | -----
+`wwx-bar` | Leiste oben: Titel, Filter, Suche, Knöpfe
+`wwx-btn` | Knopf, Schalter (`accent`/`accent tint`), Reiter, Schnellauswahl
+`wwx-badge` | Zustand oder Filter, `wwx-pick` für eine Auswahlgruppe, `wwx-toggle` für an/aus
+`wwx-search` | Suchfeld, mit `data-filter` als Browser-Filter
+`wwx-step` | Stepper − Wert +
+`wwx-slide` | Schieberegler
+`table.wwx.tiles` | Tabelle oder Liste mit Zeilen als Kacheln, breite Tabellen in `wwx-scroll`
+`wwx-kpi` | Kennzahlen mit Symbol, Wert und Unterzeile, auch als Kopf je Gerät
+`wwx-range`, `wwx-progress` | Balken mit Sollbereich, Fortschritt
+`wwx-spark`, `wwx-timeline` | Verlaufskurve, Zeitachse
+`wwx-device` | Gerätebild
+`wwx-state`, `wwx-note` | Leer-Zustand für Status-Kacheln und Listen
+`wwx-foot` | Fußzeile mit Stand und Aktualisieren-Knopf (`wwx-refresh`)
+`wwx-sub`, `wwx-time`, `wwx-dim`, `wwx-alert` | Unterzeile, Zeitangabe, Vergangenes, Hervorhebung in Fehlerfarbe
+`data-wwx-ago`, `data-wwx-until`, `data-wwx-since` | relative Zeiten, `wwx.js` hält sie aktuell
+`data-refresh`, `data-open` | Aktion an das Zielskript, Objekt öffnen
+
 ### 3. Größe und Layout
 
 * Die Ränder der Kachel liegen als `padding` auf `<html>`. **`height: 100%` ist die sichtbare Höhe.**
@@ -38,6 +60,8 @@ Erfahrungen aus der Umstellung von rund 60 HTML-Variablen (Tabellen, Listen, Wet
 * Soll ein Element die ganze Kachel füllen: `html, body { height: 100%; }` und darunter ein Container mit `height: 100%` (Flex/Grid).
 * **Absolut positionierte Elemente** brauchen einen positionierten Wrapper (`position: relative`), sonst beziehen sie sich auf die ganze Seite. Braucht der Wrapper die volle Höhe: `html, body { height: 100%; }` und am Wrapper `height: 100%`. Nur wenn das nicht geht: `height: calc(100vh - var(--margin-top, 0px) - var(--margin-bottom, 0px))`.
 * Quadratische Grafiken (Canvas, SVG) besser per `ResizeObserver` auf den Container zeichnen als mit `min(100vw, 100vh)`.
+* **Ränder abschalten:** Die Ränder kommen von Symcon. Soll der Inhalt bis an den Rand gehen (z. B. eine SVG-Grafik), im Inhalt `<style>:root { --wwx-body-margin: 0; }</style>` setzen. Die Werte gehen wie bei `padding` (oben, rechts, unten, links), immer mit Einheit (`25px`, nicht `25`). Nur eine Seite ändern, die anderen von Symcon übernehmen: `--wwx-body-margin: 25px var(--margin-side) var(--margin-bottom);` (nur oben 25px) bzw. `var(--margin-top) var(--margin-side) var(--margin-bottom) 0` (nur links 0). `--margin-top` usw. selbst zu überschreiben wirkt nicht.
+* **Inline-SVG** ist ein Inline-Element und sitzt auf der Grundlinie, darunter bleiben ein paar Pixel frei. Das reicht für einen Scrollbalken. Darum `svg { display: block; }` setzen, für eine füllende Grafik zusätzlich `width: 100%; height: 100%;` mit `viewBox` statt fester Pixelgrößen.
 
 ### 4. Eigenes JavaScript
 
@@ -101,7 +125,8 @@ init();
 * Schlüssel, Parameter und erlaubte Werte stehen im Formular der Kachel. Das Zielskript prüft die Werte trotzdem noch einmal.
 * Das Zielskript erhält `$_IPS['KEY']` und `$_IPS['ARGS']`, ändert, was zu ändern ist, und **zeichnet den Inhalt neu**. Das Ergebnis kommt mit dem neuen Inhalt in die Kachel.
 * Bedienelemente nur ausgeben, wenn die Aktion gerade Sinn ergibt (z. B. „Zurücksetzen“ nur bei gesetztem Zustand).
-* Fehler mit eigener Meldung: `throw new Exception('…')` → Tooltip am Knopf.
+* Fehler mit eigener Meldung: `throw new Exception('…')` → Tooltip am Knopf. Auf Touch-Geräten (iPhone, Tablet) ist ein Tooltip nicht zu sehen. Wichtige Fehler darum zusätzlich im Inhalt zeigen, z. B. eine Zeile mit `wwx-alert` oben in der Kachel, die das Skript beim nächsten Neuzeichnen wieder weglässt.
+* Ein Parameter in `data-args`, der für den Schlüssel nicht im Formular steht (auch ein Tippfehler wie `filtr=1`), weist den Klick mit „Unbekannter Parameter“ ab.
 * Destruktives (Zurücksetzen, Löschen) per zweitem Tippen oder Rückfrage absichern.
 * Sperrzeit (Standard 30 s): gilt nur für Klicks **ohne** Argumente, also typischerweise den Aktualisieren-Knopf ↻. Für teure Aktualisierungen (Abruf aus dem Internet) einige Sekunden lassen, sonst 0. Aktionen mit Argumenten werden nie gesperrt.
 
@@ -119,20 +144,40 @@ init();
 * Reine Diagramme (z. B. Chart.js in einem gekapselten Skript) laufen unverändert in der Kachel, gewinnen aber nur etwas, wenn sie Theme-Farben nutzen.
 * Vorher den Skriptstand und den HTML-Wert sichern.
 
-### 8. Testen
+### 8. Kachel per Skript oder KI-Agent anlegen
+
+* **Anlegen und verbinden:** Eine Kachel aus `IPS_CreateInstance` hängt an keiner Zentrale und steht auf Status 202. Danach die Zentrale verbinden (in der Konsole: „Gateway ändern“):
+
+```php
+$tile = IPS_CreateInstance('{B02D15AE-DF33-D662-B2D5-4B4C80914ACB}'); // Visu Tile
+IPS_SetParent($tile, $categoryId);
+IPS_ConnectInstance($tile, $coreId); // Instanz Visu Core
+IPS_ApplyChanges($tile);
+```
+
+* **Startpunkt:** „Skript aus Vorlage anlegen“ im Aktionsbereich. _Leer_ gibt nur den Aufbau vor (Klicks, Werte lesen, Inhalt bauen, senden); _Liste_, _Bedienung_, _Kennzahlen_ und _Gerät_ bringen fertige Bausteine samt Schlüsseln mit. Oben im Skript die IDs der eigenen Variablen eintragen, mit 0 läuft die Vorlage im Demo-Modus.
+* **Bausteine** aus der Übersicht in [HTML aufbauen](#user-content-2-html-aufbauen) bzw. dem Design-Leitfaden nehmen, nicht aus den Kommentaren in `wwx.css`/`wwx.js` zusammensuchen.
+* **Schlüssel zuerst eintragen:** Jeder Schlüssel aus `data-refresh` und jeder Parameter aus `data-args` muss in der Schlüssel-Liste stehen, sonst weist die Kachel den Klick ab.
+* **Fehlersuche** über den Debug der Instanz: `ProcessClick` zeigt Schlüssel, Argumente und Antwort, Klicks lassen sich ohne Visualisierung auslösen (siehe [Testen](#user-content-9-testen)).
+* **Fehler sichtbar machen:** Meldungen aus Exceptions erscheinen nur als Tooltip, auf Touch-Geräten zusätzlich als `wwx-alert` im Inhalt zeigen (siehe [Bedienung aus der Kachel](#user-content-5-bedienung-aus-der-kachel)).
+* **Mehrere Geräte in einer Kachel:** je Gerät ein Kopf mit `wwx-kpi` (Symbol, Name, Zustand), darunter die Bedienzeilen.
+
+### 9. Testen
 
 * **Klick ohne Visualisierung:** `IPS_RequestAction(<Kachel>, 'Click', json_encode(['id' => 'test', 'key' => 'schluessel', 'args' => 'name=wert']));` und im Debug der Instanz `ProcessClick` bzw. die Ausgabe des Zielskripts ansehen. Den Zustand danach wiederherstellen.
 * **Neu zeichnen** ohne Seiteneffekte: einen eigenen Zweig im Skript vorsehen (z. B. Installation, die nur den aktuellen Zustand zeichnet).
 * **JS lokal** im Browser (z. B. Playwright) mit der Austauschlogik aus `tile.js` testen: Inhalt zweimal austauschen, dann klicken. Storage braucht eine http-Herkunft (lokaler Webserver), Anfragen nach außen und `wwx.send` mocken, Seite mit `<meta charset="utf-8">`.
 * Nach jeder Umstellung das Meldungsfenster/Log auf Fehler und Warnungen prüfen.
 
-### 9. Checkliste
+### 10. Checkliste
 
+- [ ] Kachel mit einer Zentrale verbunden (nicht Status 202)
 - [ ] Reiner Inhalt, kein `<body>`, kein `100vh`
+- [ ] Grafiken ohne Scrollbalken: SVG mit `display: block`, Ränder bei Bedarf per `--wwx-body-margin` abgeschaltet
 - [ ] Eigenes CSS/JS mit Präfix, JS gekapselt
 - [ ] Klicks per Delegation, Zustand per `MutationObserver`
 - [ ] Skripttext konstant, wechselnde Daten in `data-…`-Attributen
-- [ ] Aktionen über `data-refresh`, Schlüssel im Formular, Werte im Skript geprüft
+- [ ] Aktionen über `data-refresh`, Schlüssel und Parameter im Formular, Werte im Skript geprüft
 - [ ] Kein Webhook nur zum Auslösen
 - [ ] Kachel an der Stelle des Links, Verweise angepasst, Größe neu gesetzt
 - [ ] Hell/dunkel geprüft, Log sauber

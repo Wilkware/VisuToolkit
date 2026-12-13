@@ -35,21 +35,32 @@
                     "caption": "The instance itself is the tile: put it (or a link to it) into the visualization. The central instance is chosen via 'Change gateway' at the top."
                 },
                 {
-                    "type": "Select",
-                    "name": "Source",
-                    "caption": "Source",
-                    "width": "300px",
-                    "options": [
+                    "type": "RowLayout",
+                    "items": [
                         {
-                            "caption": "Script (WWXVT_SetContent)",
-                            "value": 0
+                            "type": "Select",
+                            "name": "Source",
+                            "caption": "Source",
+                            "width": "300px",
+                            "options": [
+                                {
+                                    "caption": "Script (WWXVT_SetContent)",
+                                    "value": 0
+                                },
+                                {
+                                    "caption": "Existing HTML variable",
+                                    "value": 1
+                                }
+                            ],
+                            "onChange": "IPS_RequestAction($id, 'Source', $Source);"
                         },
                         {
-                            "caption": "Existing HTML variable",
-                            "value": 1
+                            "type": "Label",
+                            "name": "LastCall",
+                            "caption": "Last call",
+                            "italic": true
                         }
-                    ],
-                    "onChange": "IPS_RequestAction($id, 'Source', $Source);"
+                    ]
                 },
                 {
                     "type": "SelectVariable",
@@ -79,7 +90,7 @@
                 {
                     "type": "Label",
                     "name": "HintScript",
-                    "caption": "A script sends the content with WWXVT_SetContent(<tile ID>, $html). 'Create script from template' below sets up a ready-made example."
+                    "caption": "A script sends the content with WWXVT_SetContent(<tile ID>, $html). 'Create script from template' below sets up a ready-made script (system info, list, controls, key figures, device) or an empty one."
                 },
                 {
                     "type": "Label",
@@ -153,7 +164,11 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "A rejected click (unknown key, value not allowed) colors the button in the error color, the reason appears as tooltip and in the debug. Faulty rows of the list are reported as warning in the message window when applying."
+                    "caption": "Example: a button with data-refresh=\"light\" data-args=\"on=1\" needs the row key light, parameter on, values 0, 1. You make up the keys yourself, they only have to match the HTML; a button without data-args needs a row with the key only."
+                },
+                {
+                    "type": "Label",
+                    "caption": "A rejected click (unknown key, unknown parameter, value not allowed) colors the button in the error color, the reason appears as tooltip and in the debug. Faulty rows of the list are reported as warning in the message window when applying."
                 }
             ]
         },
@@ -205,11 +220,39 @@
                     "type": "RowLayout",
                     "items": [
                         {
-                            "type": "Button",
+                            "type": "PopupButton",
                             "name": "TemplateButton",
                             "caption": "Create script from template",
-                            "confirm": "Create the content script below the instance?",
-                            "onClick": "IPS_RequestAction($id, 'CreateScript', '');"
+                            "popup": {
+                                "caption": "Create script from template",
+                                "items": [
+                                    {
+                                        "type": "Select",
+                                        "name": "Template",
+                                        "caption": "Template",
+                                        "width": "400px",
+                                        "value": "system",
+                                        "options": []
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "caption": "The script is created hidden below the instance (ident Content) and entered as target script, unless another existing target script is selected."
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "name": "TemplateWarning",
+                                        "caption": "",
+                                        "bold": true,
+                                        "visible": false
+                                    }
+                                ],
+                                "buttons": [
+                                    {
+                                        "caption": "Create",
+                                        "onClick": "IPS_RequestAction($id, 'CreateScript', $Template);"
+                                    }
+                                ]
+                            }
                         },
                         {
                             "type": "Button",

@@ -23,14 +23,14 @@ Zeigt HTML-Inhalt aus einem Skript oder einer bestehenden Variable als Kachel an
 
 ### 1. Funktionsumfang
 
-* Zeigt HTML-Inhalt mit [WwxTileVisu](https://github.com/Wilkware/WwxTileVisu) als Modul-Kachel in der Kachel-Visualisierung an, auch im Vollbild.
+* Zeigt HTML-Inhalt mit [WwxTileVisu](https://github.com/Wilkware/WwxTileVisu) als Modul-Kachel in der Kachel-Visualisierung an, auch im Vollbild. Die Bausteine (Leiste, Knöpfe, Badges, Tabellen, Kennzahlen …) beschreibt der [Design-Leitfaden](https://github.com/Wilkware/WwxTileVisu/blob/main/docs/de/DESIGN.md). Alle Bausteine zum Ausprobieren zeigt die Demoseite `examples/demo.html` von WwxTileVisu: [Repository als ZIP laden](https://github.com/Wilkware/WwxTileVisu/archive/refs/heads/main.zip), entpacken und die Datei lokal im Browser öffnen (auf GitHub angeklickt erscheint nur der Quelltext).
 * Ohne Neuladen: Die Kachel lädt einmal, danach kommt bei jeder Änderung nur der neue Inhalt. Filter und relative Zeiten von `wwx.js` werden danach neu angewendet.
-* Während der Bedienung (Klick, laufender Knopf) hält die Kachel neue Inhalte kurz zurück, damit Zwischenstände erhalten bleiben.
+* Während der Bedienung (Klick, laufender Knopf, gezogener Schieberegler) hält die Kachel neue Inhalte kurz zurück, damit Zwischenstände erhalten bleiben.
 * Quelle ist ein Skript, das den Inhalt per `WWXVT_SetContent` an die Kachel schickt, oder eine bestehende HTML-Variable. Diese darf auch ein vollständiges Dokument wie für die HTML-Box enthalten.
 * Klicks (Aktualisieren-Knopf, Aktions-Badges und -Knöpfe mit `data-refresh`, Stepper) laufen über die Visualisierung und sind damit über deren Passwort abgesichert, ein offener Webhook ist nicht nötig. Die Kachel prüft Schlüssel und Werte, hält eine Sperrzeit ein und startet dann ihr Zielskript.
 * Objekte öffnen (`data-open`): Ein Klick öffnet eine Variable, Instanz oder Kategorie als maximierte Kachel, z. B. die Auswahlliste einer Variable. Die Zuordnung Schlüssel → Objekt steht im Formular.
 * Die Instanz selbst ist die Kachel: Sie wird direkt (oder per Link) in die Visualisierung gehängt.
-* Auf Knopfdruck legt die Instanz ein Inhaltsskript aus einer Vorlage an, das Inhalt und Klicks in einem Skript behandelt.
+* Auf Knopfdruck legt die Instanz ein Inhaltsskript aus einer Vorlage an (Systeminfo, Liste, Bedienung, Kennzahlen, Gerät oder leer), das Inhalt und Klicks in einem Skript behandelt.
 * `wwx.js` und `wwx.css` kommen immer von der verbundenen Visu Zentrale, das Kopieren nach `/user` entfällt. Eigene Einbindungen von `wwx.js`/`wwx.css` im Dokument werden ignoriert.
 * Bekommt die Zentrale eine neue Version von `wwx.js`/`wwx.css` oder ändern sich ihre Farben, laden offene Kacheln neu.
 * Die Farbeinstellungen (Palette, Rollen, Kontrast) kommen von der Zentrale.
@@ -63,6 +63,7 @@ Name                                | Beschreibung
 Quelle                              | _Skript_: Ein Skript schickt den Inhalt per `WWXVT_SetContent` (siehe unten), die Kachel merkt sich den letzten Stand auch über einen Neustart. _Bestehende HTML-Variable_: zeigt eine vorhandene String-Variable an.
 HTML-Variable                       | Die bestehende Variable (nur sichtbar bei Quelle _Bestehende HTML-Variable_)
 Vollbild zeigt                      | _HTML-Inhalt_ (Standard) oder _Liste der Unterobjekte_: Dann zeigt nur die Kachel das HTML, das Vollbild die sichtbaren Objekte unter der Instanz (z. B. Links auf Variablen) und die Pfeile der Kachel führen direkt dorthin. Versteckte Objekte wie das Inhaltsskript erscheinen nicht.
+Letzter Aufruf                      | Steht rechts neben der Quelle: Zeitpunkt, zu dem ein Skript zuletzt `WWXVT_SetContent` aufgerufen hat, auch wenn sich der Inhalt nicht geändert hat (nur bei Quelle _Skript_). Welches Skript das war, kann das Modul nicht erkennen; zum Abgleich dient „Zuletzt ausgeführt“ der Skripte in der Konsole.
 
 Inhalt per Skript setzen (`12345` = ID der Kachel-Instanz):
 
@@ -77,8 +78,10 @@ Bleibt der Inhalt gleich, wird nichts an die Kachel gesendet. Den Inhalt setzen 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
 Zielskript                          | Skript, das bei einem Klick startet. Ohne Auswahl wird das aus der Vorlage angelegte Inhaltsskript genommen. Es bekommt `$_IPS['KEY']` (Schlüssel aus `data-refresh`) und `$_IPS['ARGS']` (geprüfte Argumente als JSON). Wird das gewählte Zielskript gelöscht, geht die Instanz sofort auf Status 203 und Klicks laufen ins Leere (kein Ausweichen auf das Inhaltsskript).
-Schlüssel                           | Erlaubte Schlüssel, je Schlüssel und Parameter eine Zeile mit den erlaubten Werten (kommagetrennt). Ganzzahlige Bereiche wie `5-10` oder `-5-5` sind möglich, `*` erlaubt jeden Wert. Eine Zeile ohne Parameter erlaubt nur den Schlüssel. Unvollständige oder doppelte Zeilen werden beim Übernehmen als Warnung im Meldungsfenster gemeldet.
+Schlüssel                           | Erlaubte Schlüssel, je Schlüssel und Parameter eine Zeile mit den erlaubten Werten (kommagetrennt). Ganzzahlige Bereiche wie `5-10` oder `-5-5` sind möglich, `*` erlaubt jeden Wert. Eine Zeile ohne Parameter erlaubt nur den Schlüssel. Ein Klick mit einem Parameter, der für den Schlüssel nicht eingetragen ist (z. B. Tippfehler `filtr=1`), wird abgewiesen. Unvollständige oder doppelte Zeilen werden beim Übernehmen als Warnung im Meldungsfenster gemeldet.
 Sperrzeit                           | Sekunden, in denen ein erneuter Klick ohne Argumente das Zielskript nicht startet (ab dem letzten Lauf des Skripts, ein Lauf per Timer zählt mit). 0 = keine Sperre.
+
+Die Schlüssel denkt man sich selbst aus, sie müssen nur zum HTML passen. Ein Knopf mit `data-refresh="licht" data-args="an=1"` braucht die Zeile Schlüssel `licht`, Parameter `an`, Werte `0, 1`; ein Knopf ohne `data-args` nur eine Zeile mit dem Schlüssel.
 
 Beispiel wie im Webhook-Skript von WwxTileVisu:
 
@@ -102,7 +105,7 @@ if ($key === 'heizung') {
 WWXVT_SetContent(12345, '<div class="wwx-bar">…</div>');
 ```
 
-Antwort an `wwx.js`: `ok` (Fehler färbt den Knopf in der Fehlerfarbe, Meldung als Tooltip), `skipped` (Sperrzeit), `message`. Ein abgewiesener Klick (kein Zielskript, unbekannter Schlüssel, Wert nicht erlaubt) erscheint nur am Knopf und im Debug (`ProcessClick` mit Schlüssel, Argumenten und Antwort), nicht im Meldungsfenster.
+Antwort an `wwx.js`: `ok` (Fehler färbt den Knopf in der Fehlerfarbe, Meldung als Tooltip), `skipped` (Sperrzeit), `message`. Ein abgewiesener Klick (kein Zielskript, unbekannter Schlüssel, unbekannter Parameter, Wert nicht erlaubt) erscheint nur am Knopf und im Debug (`ProcessClick` mit Schlüssel, Argumenten und Antwort), nicht im Meldungsfenster.
 
 Bricht das Zielskript mit einem Fehler ab, meldet die Kachel „Skriptfehler“ (Ausgabe im Debug und als Warnung im Meldungsfenster). Eine eigene Meldung am Knopf geht über eine Exception:
 
@@ -132,8 +135,21 @@ _Aktionsbereich:_
 
 Name                                | Beschreibung
 ------------------------------------|--------------------------------------------
-Skript aus Vorlage anlegen          | Legt das Inhaltsskript (Ident `Content`) versteckt unter der Instanz an (nur bei Quelle _Skript_). Die Vorlage zeigt Symcon-Version und Laufzeit mit Aktualisieren-Knopf. Der Schlüssel `refresh` dafür wird in die Schlüssel-Liste eingetragen; mit _Übernehmen_ wird er gespeichert und der Inhalt einmal aufgebaut. Ist `refresh` schon eingetragen, baut das Skript den Inhalt sofort auf.
+Skript aus Vorlage anlegen          | Nur bei Quelle _Skript_. Legt das Inhaltsskript (Ident `Content`) versteckt unter der Instanz an, aus einer der Vorlagen in der Tabelle unten. Ist noch kein Zielskript gewählt oder gibt es das gewählte nicht mehr, wird das neue Skript oben unter _Klicks_ eingetragen. Schlüssel und Parameter, die die Vorlage braucht, werden mit ihren erlaubten Werten in die Schlüssel-Liste eingetragen; mit _Übernehmen_ werden sie gespeichert und der Inhalt einmal aufgebaut. Braucht die Vorlage keine neuen Schlüssel, baut das Skript den Inhalt sofort auf. Füllt schon ein Skript die Kachel, warnt der Dialog, weil sich beide Skripte gegenseitig überschreiben würden.
 Zentrale abfragen                   | Zeigt, welche Zentrale die Kachel nutzt und welche Version von `wwx.js` sie unter welcher Adresse liefert
+
+Vorlagen für das Inhaltsskript (alle mit gleichem Aufbau: Klicks, Werte lesen, Inhalt bauen, senden, Links zu Leitfaden und Demo):
+
+Vorlage     | Inhalt                                                                 | Schlüssel
+----------- | ---------------------------------------------------------------------- | ---------
+Systeminfo  | Symcon-Version und Laufzeit, Fußzeile mit Aktualisieren-Knopf          | `refresh`
+Liste       | Meldungen mit Browser-Filter, Suche, Zähler, Leer-Zustand und Fußzeile | `refresh`
+Bedienung   | Auswahl, Schalter, Stepper und Schieberegler                           | `control` (mode, power, pre, level)
+Kennzahlen  | Kennzahlen, Werte mit Sollbereich, Verlaufskurve aus dem Archiv        | `refresh`
+Gerät       | Gerätebild mit Status, Programm (`data-open`), Steuerung, Fortschritt  | `device` (cmd, pv)
+Leer        | Nur der Aufbau mit Platzhalter                                         | –
+
+Die Vorlagen zeigen Beispielwerte. Oben im Skript stehen die IDs der Variablen. Mit 0 läuft eine Bedien-Vorlage im Demo-Modus: Die Kachel zeigt nur den geklickten Wert und schaltet nichts. Mit eingetragener ID schaltet das Skript die Variable per `RequestAction` und liest sie per `GetValue`.
 
 ### 5. Statusvariablen
 
@@ -150,6 +166,24 @@ Die Kachel zeigt den Inhalt aus Skript oder HTML-Variable mit den Stilen von Wwx
 
 * Der Inhalt kann reiner Inhalt (z. B. `<div class="wwx-bar">…</div>`) oder ein vollständiges Dokument sein.
 * Ändert sich der Inhalt, tauscht die Kachel nur den Inhalt aus, ohne neu zu laden.
+* Die Ränder der Kachel (oben, seitlich, unten) kommen von Symcon. Für Inhalte, die die ganze Kachel füllen sollen (z. B. SVG-Grafiken), lassen sie sich pro Kachel im Inhalt abschalten oder ändern:
+
+```html
+<style>:root { --wwx-body-margin: 0; }</style>
+```
+
+Die Werte gehen wie bei `padding` (oben, rechts, unten, links) und brauchen eine Einheit (`25px`, nicht `25`). Variablen je Seite gibt es nicht. Soll sich nur eine Seite ändern, die anderen mit den Werten von Symcon angeben:
+
+```html
+<!-- nur oben 25px, die anderen Seiten wie von Symcon -->
+<style>:root { --wwx-body-margin: 25px var(--margin-side) var(--margin-bottom); }</style>
+<!-- nur links 0 -->
+<style>:root { --wwx-body-margin: var(--margin-top) var(--margin-side) var(--margin-bottom) 0; }</style>
+```
+
+`--margin-top`, `--margin-side` und `--margin-bottom` selbst zu überschreiben wirkt nicht, das Modul setzt sie direkt am `<html>`-Element.
+
+Bleibt danach ein Scrollbalken, liegt es meist am Inline-SVG: Es sitzt auf der Grundlinie, darunter bleiben ein paar Pixel frei. Abhilfe schafft `svg { display: block; }`, für eine füllende Grafik zusätzlich `width: 100%; height: 100%;` mit `viewBox` statt fester Pixelgrößen.
 
 Hinweise zum Aufbau von HTML-Inhalten, eigenem JavaScript, Bedienung und zur Umstellung bestehender HTML-Variablen: [Best Practice](BEST-PRACTICE.md).
 
@@ -162,6 +196,15 @@ void WWXVT_SetContent(int $InstanzID, string $Content);
 Setzt den Inhalt der Kachel (nur bei Quelle _Skript_). `$Content` ist reiner Inhalt oder ein vollständiges Dokument. Offene Kacheln zeigen ihn sofort, die Kachel merkt ihn sich auch über einen Neustart.
 
 ### 9. Versionshistorie
+
+Nächste Version
+
+* _NEU_: Ein Klick mit einem Parameter, der für den Schlüssel nicht eingetragen ist, wird mit „Unbekannter Parameter“ abgewiesen (bisher wurde der Parameter still verworfen)
+* _NEU_: Das Formular zeigt den Zeitpunkt des letzten Aufrufs von `WWXVT_SetContent`
+* _NEU_: „Skript aus Vorlage anlegen“ bietet neue Vorlagen (Liste, Bedienung, Kennzahlen, Gerät, Leer) mit einheitlichem Aufbau, trägt Schlüssel samt Parametern und erlaubten Werten ein, trägt das neue Skript als Zielskript ein und warnt, wenn schon ein Skript die Kachel füllt
+* _NEU_: Beispiel für Schlüssel und Parameter im Formular
+* _FIX_: Neuer Inhalt, der kommt, während ein Schieberegler gezogen wird, wartet jetzt bis zum Loslassen. Bisher sprang der Regler zurück und schickte den Zwischenwert ab
+* _NEU_: Doku: Link auf den Design-Leitfaden, Ränder abschalten (`--wwx-body-margin`), Inline-SVG ohne Scrollbalken, Best Practice um Bausteine und Anlegen per Skript/KI-Agent ergänzt
 
 v1.0.20261212
 
