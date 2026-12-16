@@ -17,7 +17,7 @@ if (!function_exists('WWXVT_SetContent')) {
 }
 
 /**
- * Tests the templates of the content script (VisuTile::TEMPLATES).
+ * Tests the templates of the tile script (VisuTile::TEMPLATES).
  */
 class TemplatesTest extends TestCase
 {
@@ -109,6 +109,53 @@ class TemplatesTest extends TestCase
     }
 
     /**
+     * After a click the clicked value counts even if the variable still has the old one, but not if switching failed.
+     *
+     * @param string $name     Name of the template
+     * @param string $variable Entry of $variables in the template
+     * @param string $key      Key of the click
+     * @param string $value    Clicked value
+     * @param string $expected Part of the content that shows the clicked value
+     *
+     * @return void
+     */
+    #[DataProvider('clickProvider')]
+    public function testClickedValue(string $name, string $variable, string $key, string $value, string $expected): void
+    {
+        $tile = IPS_CreateCategory();
+        $script = IPS_CreateScript(0);
+        IPS_SetParent($script, $tile);
+        // The action does not write the variable, like a device that reports its value later
+        $action = IPS_CreateScript(0);
+        IPS_SetScriptContent($action, '<?php');
+        $id = IPS_CreateVariable(1);
+        $code = preg_replace("~('" . $variable . "'\\s*=> \\['id' => )0~", '${1}' . $id, $this->ReadTemplate($name), 1, $count);
+        $this->assertSame(1, $count, 'ID of the variable entered');
+        $click = ['SELF' => $script, 'KEY' => $key, 'ARGS' => (string) json_encode([$variable => $value])];
+
+        IPS_SetVariableCustomAction($id, $action);
+        $this->RunCode((string) $code, $click);
+        $this->assertStringContainsString($expected, $GLOBALS['WwxTemplateContent'][$tile], 'Clicked value');
+
+        // Symcon returns false if switching failed, the stubs throw instead
+        $this->RunCode(str_replace('!RequestAction(', '!(fn (int $id, mixed $value): bool => false)(', (string) $code), $click);
+        $this->assertStringNotContainsString($expected, $GLOBALS['WwxTemplateContent'][$tile], 'Not switched');
+    }
+
+    /**
+     * Returns a click per template with controls.
+     *
+     * @return array<string,array{0:string,1:string,2:string,3:string,4:string}> Template, variable, key, value and expected content
+     */
+    public static function clickProvider(): array
+    {
+        return [
+            'controls' => ['controls', 'level', 'control', '70', '<b>70 %</b>'],
+            'device'   => ['device', 'cmd', 'device', '2', 'Pausiert'],
+        ];
+    }
+
+    /**
      * Returns all templates.
      *
      * @return array<string,array{0:string,1:array{Caption:string,Keys:array<string,array<string,string>>}}> Name and entry by name
@@ -121,6 +168,28 @@ class TemplatesTest extends TestCase
             $data[$name] = [$name, $template];
         }
         return $data;
+    }
+
+    /**
+     * Runs the code of a template.
+     *
+     * @param string              $code PHP code
+     * @param array<string,mixed> $ips  Content of $_IPS
+     *
+     * @return void
+     */
+    private function RunCode(string $code, array $ips): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'tpl');
+        file_put_contents($file, $code);
+        try {
+            (static function (string $file, array $_IPS): void
+            {
+                include $file;
+            })($file, $ips);
+        } finally {
+            unlink($file);
+        }
     }
 
     /**

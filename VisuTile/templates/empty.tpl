@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Visu Tile - template "Empty": only the structure, fill in your own content.
 //
-// How the content script works:
+// How the tile script works:
 // - It builds the content of the tile and sends it with WWXVT_SetContent (only changes reach the tile).
 // - Clicks in the tile start it with $_IPS['KEY'] and $_IPS['ARGS'] (JSON of the checked arguments).
 //   Every key must be entered in the tile instance (list "Keys", section "Clicks").

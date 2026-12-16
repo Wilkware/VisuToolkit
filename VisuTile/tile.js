@@ -5,8 +5,38 @@
 (function () {
     var open = {};
     var count = 0;
+    // Hint at the button for a click within the lock time: wwx.js only shows errors. The box of wwx.hint is
+    // shared with the errors, so its color is set for this hint only.
+    function showSkipped(message, button) {
+        if (message && window.wwx && typeof window.wwx.hint === 'function') {
+            window.wwx.hint(message, button);
+            var box = document.querySelector('.wwx-hint');
+            if (box) {
+                box.style.backgroundColor = 'var(--wwx-info)';
+            }
+        }
+    }
+    // Hide this hint at once, without the transition: fading out it would already show the error color
+    function clearSkipped() {
+        var box = document.querySelector('.wwx-hint');
+        if (box && box.style.backgroundColor !== '') {
+            box.style.transition = 'none';
+            box.classList.remove('show');
+            box.style.backgroundColor = '';
+            void box.offsetWidth; // apply the hidden state before the transition is back
+            box.style.transition = '';
+        }
+    }
+    document.addEventListener('pointerdown', clearSkipped, true);
+    // wwx.js marks the clicked element 'busy' before it calls wwx.send
+    function findButton(key, args) {
+        return Array.prototype.filter.call(document.querySelectorAll('.busy[data-refresh]'), function (el) {
+            return (el.getAttribute('data-refresh') || '') === key && (el.getAttribute('data-args') || '') === args;
+        })[0] || null;
+    }
     function send(key, args) {
         var id = Date.now().toString(36) + '-' + (++count);
+        var button = findButton(key || '', args || '');
         return new Promise(function (resolve, reject) {
             var timer = setTimeout(function () {
                 delete open[id];
@@ -14,6 +44,10 @@
             }, 30000);
             open[id] = function (answer) {
                 clearTimeout(timer);
+                clearSkipped();
+                if (answer.ok && answer.skipped) {
+                    showSkipped(answer.message, button);
+                }
                 resolve({ok: answer.ok, skipped: answer.skipped, message: answer.message});
             };
             requestAction('Click', JSON.stringify({id: id, key: key || '', args: args || ''}));

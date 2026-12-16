@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Visu Tile - template "Key figures": key figures, values with target range and a curve of the last hours.
 //
-// How the content script works:
+// How the tile script works:
 // - It builds the content of the tile and sends it with WWXVT_SetContent (only changes reach the tile).
 // - Clicks in the tile start it with $_IPS['KEY'] and $_IPS['ARGS'] (JSON of the checked arguments).
 //   Every key must be entered in the tile instance (list "Keys", section "Clicks").
@@ -109,6 +109,7 @@ $html .= '<div class="wwx-foot"><span class="wwx-time">Stand ' . date('H:i') . '
 WWXVT_SetContent($tile, $html);
 
 // ---------- Next steps ----------
+// Refresh: so that the tile shows changes by itself, add an event "on change" per variable to this script, or a timer
 // Building blocks with examples (chapter 4): https://github.com/Wilkware/WwxTileVisu/blob/main/docs/de/DESIGN.md
 // All building blocks to try out:            https://github.com/Wilkware/WwxTileVisu/archive/refs/heads/main.zip
 //                                            (unpack and open examples/demo.html in the browser)

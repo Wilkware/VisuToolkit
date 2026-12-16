@@ -88,7 +88,7 @@
                         {
                             "type": "Select",
                             "name": "UpdateMode",
-                            "caption": "Update",
+                            "caption": "Update:",
                             "width": "420px",
                             "options": [
                                 {
@@ -109,7 +109,7 @@
                         {
                             "type": "NumberSpinner",
                             "name": "CheckInterval",
-                            "caption": "Check interval",
+                            "caption": "Check interval:",
                             "suffix": "days",
                             "minimum": 1,
                             "maximum": 365,
@@ -138,28 +138,28 @@
                         {
                             "type": "SelectColor",
                             "name": "ColorGreen",
-                            "caption": "Green",
+                            "caption": "Green:",
                             "allowTransparent": true,
                             "width": "140px"
                         },
                         {
                             "type": "SelectColor",
                             "name": "ColorBlue",
-                            "caption": "Blue",
+                            "caption": "Blue:",
                             "allowTransparent": true,
                             "width": "140px"
                         },
                         {
                             "type": "SelectColor",
                             "name": "ColorYellow",
-                            "caption": "Yellow",
+                            "caption": "Yellow:",
                             "allowTransparent": true,
                             "width": "140px"
                         },
                         {
                             "type": "SelectColor",
                             "name": "ColorOrange",
-                            "caption": "Orange",
+                            "caption": "Orange:",
                             "allowTransparent": true,
                             "width": "140px"
                         }
@@ -171,21 +171,21 @@
                         {
                             "type": "SelectColor",
                             "name": "ColorRed",
-                            "caption": "Red",
+                            "caption": "Red:",
                             "allowTransparent": true,
                             "width": "140px"
                         },
                         {
                             "type": "SelectColor",
                             "name": "ColorViolet",
-                            "caption": "Violet",
+                            "caption": "Violet:",
                             "allowTransparent": true,
                             "width": "140px"
                         },
                         {
                             "type": "SelectColor",
                             "name": "ColorGray",
-                            "caption": "Gray",
+                            "caption": "Gray:",
                             "allowTransparent": true,
                             "width": "140px"
                         }
@@ -359,7 +359,7 @@
                 {
                     "type": "HorizontalSlider",
                     "name": "ContrastThreshold",
-                    "caption": "Threshold",
+                    "caption": "Threshold:",
                     "minimum": 50,
                     "maximum": 90,
                     "stepSize": 1,

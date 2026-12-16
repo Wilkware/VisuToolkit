@@ -44,11 +44,11 @@ class VisuTile extends IPSModuleStrict
     /** Ident of the action for clicks from the tile (wwx.send) */
     private const CLICK_IDENT = 'Click';
 
-    /** Ident of the content script created from the template below the instance */
+    /** Ident of the tile script created from the template below the instance */
     private const SCRIPT_IDENT = 'Content';
 
     /**
-     * Templates for the content script: file templates/<name>.tpl, caption in the form (translated) and the keys
+     * Templates for the tile script: file templates/<name>.tpl, caption in the form (translated) and the keys
      * the template uses as key => [parameter => allowed values], which are added to the key list (a key without
      * parameters gets one row with the key only). A new template only needs its file and an entry here.
      * All templates share one structure (checked by tests/TemplatesTest.php): header 'Visu Tile - template "…"'
@@ -64,8 +64,17 @@ class VisuTile extends IPSModuleStrict
         'empty'    => ['Caption' => 'Empty (structure only)', 'Keys' => []],
     ];
 
-    /** Buffer: run the content script once after the next apply (created from a template that needs new keys) */
+    /** Buffer: run the tile script once after the next apply (created from a template that needs new keys) */
     private const BUFFER_RUN_AFTER_APPLY = 'RunAfterApply';
+
+    /** Buffer: token of the form button that replaces the tile script, so the visualization cannot trigger it */
+    private const BUFFER_REPLACE_TOKEN = 'ReplaceToken';
+
+    /** Buffer: time of the last accepted click without arguments per key (JSON), for the lock time */
+    private const BUFFER_LAST_CLICKS = 'LastClicks';
+
+    /** Buffer: template chosen for replacing the tile script, waits for the confirmation in the form */
+    private const BUFFER_REPLACE_TEMPLATE = 'ReplaceTemplate';
 
     /** Full screen shows the HTML content */
     private const FULLSCREEN_HTML = 0;
@@ -175,17 +184,22 @@ class VisuTile extends IPSModuleStrict
             $element['caption'] = $caption;
         });
 
-        // Templates of the content script; warning if a script already fills the tile (both would overwrite each other)
+        // Templates of the tile script; warning if a script already fills the tile (both would overwrite each other)
         $options = [];
         foreach (self::TEMPLATES as $name => $template) {
             $options[] = ['caption' => $this->Translate($template['Caption']), 'value' => $name];
         }
-        $warning = (($lastCall > 0) || ($this->ReadAttributeString('Content') !== ''))
+        $existing = ($this->GetTileScript() !== 0);
+        $warning = !$existing && (($lastCall > 0) || ($this->ReadAttributeString('Content') !== ''))
             ? sprintf($this->Translate('This tile is already filled by a script (last call: %s). Both scripts would overwrite each other – create anyway?'), ($lastCall > 0) ? date('d.m.Y H:i:s', $lastCall) : $this->Translate('unknown'))
             : '';
-        $this->ModifyFormElement($form['actions'], 'TemplateButton', function (array &$element) use ($source, $options, $warning): void
+        $this->ModifyFormElement($form['actions'], 'TemplateButton', function (array &$element) use ($source, $options, $warning, $existing): void
         {
             $element['visible'] = ($source === self::SOURCE_SCRIPT);
+            // An existing tile script is replaced instead, after a confirmation (see AskReplace)
+            if ($existing) {
+                $element['popup']['buttons'][0]['caption'] = 'Replace';
+            }
             $this->ModifyFormElement($element['popup']['items'], 'Template', function (array &$select) use ($options): void
             {
                 $select['options'] = $options;
@@ -195,6 +209,13 @@ class VisuTile extends IPSModuleStrict
                 $label['caption'] = $warning;
                 $label['visible'] = ($warning !== '');
             });
+        });
+
+        // Confirmation before replacing: only its button knows the token
+        $token = $this->GetReplaceToken();
+        $this->ModifyFormElement($form['actions'], 'ReplacePopup', function (array &$element) use ($token): void
+        {
+            $element['popup']['buttons'][0]['onClick'] = "IPS_RequestAction(\$id, 'ReplaceScript', '" . $token . "');";
         });
 
         // Clicks: the console translates captions only, so translate the suffix here
@@ -296,7 +317,7 @@ class VisuTile extends IPSModuleStrict
         // Open tiles load the new configuration
         $this->ReloadTiles();
 
-        // Content script from the template: build the content once the keys are applied (flag set by CreateScript),
+        // Tile script from the template: build the content once the keys are applied (flag set by CreateScript),
         // otherwise only if the tile has no content yet
         $force = ($this->GetBuffer(self::BUFFER_RUN_AFTER_APPLY) === '1');
         $this->SetBuffer(self::BUFFER_RUN_AFTER_APPLY, '');
@@ -367,7 +388,18 @@ class VisuTile extends IPSModuleStrict
                 $this->UpdateFormField('TemplateButton', 'visible', (int) $value === self::SOURCE_SCRIPT);
                 return;
             case 'CreateScript':
-                $this->EchoMessage($this->CreateScript((string) $value));
+                if ($this->GetTileScript() !== 0) {
+                    $this->AskReplace((string) $value);
+                } else {
+                    $this->EchoMessage($this->CreateScript((string) $value));
+                }
+                return;
+            case 'ReplaceScript':
+                // Only with the token from the form: the visualization can call RequestAction of the tile as well
+                if (!hash_equals($this->GetReplaceToken(), (string) $value)) {
+                    throw new Exception('Invalid token for ReplaceScript');
+                }
+                $this->EchoMessage($this->CreateScript($this->GetBuffer(self::BUFFER_REPLACE_TEMPLATE)));
                 return;
             case 'QueryCore':
                 $assets = $this->RequestAssets();
@@ -555,17 +587,61 @@ class VisuTile extends IPSModuleStrict
             return ['ok' => false, 'skipped' => false, 'message' => $this->Translate($args)];
         }
         $lock = $this->ReadPropertyInteger('LockTime');
-        if (($args === []) && ($lock > 0) && ((time() - IPS_GetScript($script)['ScriptExecuted']) < $lock)) {
+        if (($args === []) && ($lock > 0) && ((time() - $this->GetLastUpdate($key)) < $lock)) {
             return ['ok' => true, 'skipped' => true, 'message' => $this->Translate('Just updated')];
+        }
+        if ($args === []) {
+            $this->SetLastClick($key, time());
         }
         $output = (string) IPS_RunScriptWaitEx($script, ['KEY' => $key, 'ARGS' => (string) json_encode($args)]);
         $error = $this->GetScriptError($output);
         if ($error !== null) {
             $this->LogDebug(__FUNCTION__, 'Output of the target script: ' . $output);
             $this->LogMessage(sprintf('Target script #%d failed: %s', $script, $error), KL_WARNING);
+            // Nothing was updated, so the next click may try again at once
+            if ($args === []) {
+                $this->SetLastClick($key, 0);
+            }
             return ['ok' => false, 'skipped' => false, 'message' => $error];
         }
         return ['ok' => true, 'skipped' => false, 'message' => $this->Translate('Updated')];
+    }
+
+    /**
+     * Returns when this tile was last updated: by new content or by a click without arguments on the same key.
+     *
+     * The last run of the target script does not count, because several tiles can share one script.
+     *
+     * @param string $key Key (data-refresh)
+     *
+     * @return int Timestamp, or 0 if unknown
+     */
+    private function GetLastUpdate(string $key): int
+    {
+        if ($this->ReadPropertyInteger('Source') === self::SOURCE_SCRIPT) {
+            $content = $this->ReadAttributeInteger('LastCall');
+        } else {
+            $variable = $this->GetSourceVariable();
+            $content = ($variable > 0) ? IPS_GetVariable($variable)['VariableUpdated'] : 0;
+        }
+        $clicks = json_decode($this->GetBuffer(self::BUFFER_LAST_CLICKS), true);
+        return max($content, (int) ($clicks[$key] ?? 0));
+    }
+
+    /**
+     * Remembers the time of a click without arguments.
+     *
+     * @param string $key  Key (data-refresh)
+     * @param int    $time Timestamp, 0 = forget the click
+     *
+     * @return void
+     */
+    private function SetLastClick(string $key, int $time): void
+    {
+        $clicks = json_decode($this->GetBuffer(self::BUFFER_LAST_CLICKS), true);
+        $clicks = is_array($clicks) ? $clicks : [];
+        $clicks[$key] = $time;
+        $this->SetBuffer(self::BUFFER_LAST_CLICKS, (string) json_encode($clicks));
     }
 
     /**
@@ -591,7 +667,7 @@ class VisuTile extends IPSModuleStrict
     }
 
     /**
-     * Returns the script started by clicks: the selected target script, without a selection the content script below the instance.
+     * Returns the script started by clicks: the selected target script, without a selection the tile script below the instance.
      *
      * @return int Script ID, or 0 if there is none
      */
@@ -599,18 +675,66 @@ class VisuTile extends IPSModuleStrict
     {
         $script = $this->ReadPropertyInteger('TargetScript');
         if ($script > 1) {
-            // A selected but deleted target script does not fall back to the content script (status 203)
+            // A selected but deleted target script does not fall back to the tile script (status 203)
             return IPS_ScriptExists($script) ? $script : 0;
         }
+        return $this->GetTileScript();
+    }
+
+    /**
+     * Returns the tile script created from a template below the instance.
+     *
+     * @return int Script ID, or 0 if there is none
+     */
+    private function GetTileScript(): int
+    {
         $script = @IPS_GetObjectIDByIdent(self::SCRIPT_IDENT, $this->InstanceID);
         return (is_int($script) && IPS_ScriptExists($script)) ? $script : 0;
     }
 
     /**
-     * Creates the content script from a template below the instance (on request of the user) and runs it once.
+     * Returns the token for replacing the tile script, it is only handed out in the configuration form.
+     *
+     * @return string Token
+     */
+    private function GetReplaceToken(): string
+    {
+        $token = $this->GetBuffer(self::BUFFER_REPLACE_TOKEN);
+        if ($token === '') {
+            $token = bin2hex(random_bytes(16));
+            $this->SetBuffer(self::BUFFER_REPLACE_TOKEN, $token);
+        }
+        return $token;
+    }
+
+    /**
+     * Asks in the form whether the code of the existing tile script may be replaced by a template.
+     *
+     * @param string $name Name of the template (key of TEMPLATES)
+     *
+     * @return void
+     */
+    private function AskReplace(string $name): void
+    {
+        if (!isset(self::TEMPLATES[$name])) {
+            $this->EchoMessage($this->Translate('Unknown template.'));
+            return;
+        }
+        $script = $this->GetTileScript();
+        $this->SetBuffer(self::BUFFER_REPLACE_TEMPLATE, $name);
+        $question = $this->Translate('Really replace the code of the tile script "%s" (#%d) with the template "%s"? Your own changes and the variable IDs entered there are lost. The script itself and its events are kept.');
+        $this->UpdateFormField('ReplaceQuestion', 'caption', sprintf($question, IPS_GetName($script), $script, $this->Translate(self::TEMPLATES[$name]['Caption'])));
+        $this->UpdateFormField('ReplacePopup', 'visible', true);
+    }
+
+    /**
+     * Creates the tile script from a template below the instance (on request of the user) and runs it once.
      *
      * The new script is entered as target script and the keys of the template are added to the key list, both in
      * the form only: the user applies them (no IPS_SetProperty), then ApplyChanges builds the first content.
+     *
+     * The code of an existing tile script is overwritten (the caller asks first, see AskReplace); its ID, name, visibility
+     * and events stay as they are.
      *
      * @param string $name Name of the template (key of TEMPLATES)
      *
@@ -621,30 +745,31 @@ class VisuTile extends IPSModuleStrict
         if ($this->ReadPropertyInteger('Source') !== self::SOURCE_SCRIPT) {
             return $this->Translate('The template is only for the source script.');
         }
-        $existing = @IPS_GetObjectIDByIdent(self::SCRIPT_IDENT, $this->InstanceID);
-        if (is_int($existing)) {
-            return $this->Translate('The content script already exists.');
-        }
         if (!isset(self::TEMPLATES[$name])) {
             return $this->Translate('Unknown template.');
         }
         $template = @file_get_contents(__DIR__ . '/templates/' . $name . '.tpl');
         if ($template === false) {
-            $this->LogMessage(sprintf('Template %s of the content script is missing.', $name), KL_ERROR);
+            $this->LogMessage(sprintf('Template %s of the tile script is missing.', $name), KL_ERROR);
             return $this->Translate('The template could not be read.');
         }
-        $script = IPS_CreateScript(0);
-        IPS_SetParent($script, $this->InstanceID);
-        IPS_SetIdent($script, self::SCRIPT_IDENT);
-        IPS_SetName($script, $this->Translate('Content'));
-        // Visible children would appear in the list of the full screen tile
-        IPS_SetHidden($script, true);
+        $script = $this->GetTileScript();
+        if ($script !== 0) {
+            $message = [$this->Translate('The code of the tile script has been replaced.')];
+        } else {
+            $script = IPS_CreateScript(0);
+            IPS_SetParent($script, $this->InstanceID);
+            IPS_SetIdent($script, self::SCRIPT_IDENT);
+            IPS_SetName($script, $this->Translate('Tile script'));
+            // Visible children would appear in the list of the full screen tile
+            IPS_SetHidden($script, true);
+            $message = [$this->Translate('The tile script has been created below the instance.')];
+        }
         IPS_SetScriptContent($script, $template);
 
-        $message = [$this->Translate('The content script has been created below the instance.')];
         // Enter the new script as target script, unless the user already chose another one that still exists
         $current = $this->ReadPropertyInteger('TargetScript');
-        $target = ($current <= 1) || !IPS_ScriptExists($current);
+        $target = ($current !== $script) && (($current <= 1) || !IPS_ScriptExists($current));
         if ($target) {
             $this->UpdateFormField('TargetScript', 'value', $script);
             $message[] = $this->Translate('It has been entered as target script.');
@@ -701,7 +826,7 @@ class VisuTile extends IPSModuleStrict
     }
 
     /**
-     * Runs the content script below the instance (source script).
+     * Runs the tile script below the instance (source script).
      *
      * @param bool $first Only if the tile has no content yet (first content after creating the script)
      *
@@ -712,9 +837,9 @@ class VisuTile extends IPSModuleStrict
         if (($this->ReadPropertyInteger('Source') !== self::SOURCE_SCRIPT) || ($first && ($this->ReadAttributeString('Content') !== ''))) {
             return;
         }
-        $script = @IPS_GetObjectIDByIdent(self::SCRIPT_IDENT, $this->InstanceID);
-        if (is_int($script) && IPS_ScriptExists($script)) {
-            $this->LogDebug(__FUNCTION__, 'Run content script #' . $script);
+        $script = $this->GetTileScript();
+        if ($script !== 0) {
+            $this->LogDebug(__FUNCTION__, 'Run tile script #' . $script);
             IPS_RunScript($script);
         }
     }

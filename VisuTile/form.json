@@ -40,7 +40,7 @@
                         {
                             "type": "Select",
                             "name": "Source",
-                            "caption": "Source",
+                            "caption": "Source:",
                             "width": "300px",
                             "options": [
                                 {
@@ -65,7 +65,7 @@
                 {
                     "type": "SelectVariable",
                     "name": "SourceVariable",
-                    "caption": "HTML variable",
+                    "caption": "HTML variable:",
                     "width": "600px",
                     "validVariableTypes": [
                         3
@@ -74,7 +74,7 @@
                 {
                     "type": "Select",
                     "name": "Fullscreen",
-                    "caption": "Full screen shows",
+                    "caption": "Full screen shows:",
                     "width": "300px",
                     "options": [
                         {
@@ -90,7 +90,7 @@
                 {
                     "type": "Label",
                     "name": "HintScript",
-                    "caption": "A script sends the content with WWXVT_SetContent(<tile ID>, $html). 'Create script from template' below sets up a ready-made script (system info, list, controls, key figures, device) or an empty one."
+                    "caption": "A script sends the content with WWXVT_SetContent(<tile ID>, $html). 'Create script from template' below sets up a ready-made script (system info, list, controls, key figures, device) or an empty one. So that the tile shows changes by itself, add an event on variable change per variable to the script, or a timer."
                 },
                 {
                     "type": "Label",
@@ -99,7 +99,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "The list shows the visible objects below the instance (e.g. links to variables), the arrows of the tile then lead directly to it. Hidden objects such as the content script do not appear in it."
+                    "caption": "The list shows the visible objects below the instance (e.g. links to variables), the arrows of the tile then lead directly to it. Hidden objects such as the tile script do not appear in it."
                 }
             ]
         },
@@ -110,13 +110,13 @@
                 {
                     "type": "SelectScript",
                     "name": "TargetScript",
-                    "caption": "Target script",
+                    "caption": "Target script:",
                     "width": "600px"
                 },
                 {
                     "type": "List",
                     "name": "Keys",
-                    "caption": "Keys",
+                    "caption": "Keys:",
                     "rowCount": 5,
                     "add": true,
                     "delete": true,
@@ -153,14 +153,15 @@
                 {
                     "type": "NumberSpinner",
                     "name": "LockTime",
-                    "caption": "Lock time",
+                    "caption": "Refresh content at most every:",
+                    "width": "300px",
                     "suffix": "seconds",
                     "minimum": 0,
                     "maximum": 3600
                 },
                 {
                     "type": "Label",
-                    "caption": "Clicks in the tile (data-refresh, steppers) start the target script with $_IPS['KEY'] and $_IPS['ARGS']. Without a target script the content script from the template runs. Only listed keys and values are accepted: one row per key and parameter, values separated by commas, ranges like 1-99 or * for any value. The lock time keeps ↻ from starting the script again and again (clicks without arguments only)."
+                    "caption": "Clicks in the tile (data-refresh, steppers) start the target script with $_IPS['KEY'] and $_IPS['ARGS']. Without a target script the tile script from the template runs. Only listed keys and values are accepted: one row per key and parameter, values separated by commas, ranges like 1-99 or * for any value. ↻ (a click without arguments) starts the script at most once in the set time, so it does not run again and again; a click in between only shows 'Just updated'. 0 = no limit."
                 },
                 {
                     "type": "Label",
@@ -179,7 +180,7 @@
                 {
                     "type": "List",
                     "name": "Objects",
-                    "caption": "Objects",
+                    "caption": "Objects:",
                     "rowCount": 5,
                     "add": true,
                     "delete": true,
@@ -229,7 +230,7 @@
                                     {
                                         "type": "Select",
                                         "name": "Template",
-                                        "caption": "Template",
+                                        "caption": "Template:",
                                         "width": "400px",
                                         "value": "system",
                                         "options": []
@@ -262,6 +263,28 @@
                     ]
                 }
             ]
+        },
+        {
+            "name": "ReplacePopup",
+            "type": "PopupAlert",
+            "visible": false,
+            "popup": {
+                "caption": "Replace tile script",
+                "closeCaption": "Cancel",
+                "items": [
+                    {
+                        "type": "Label",
+                        "name": "ReplaceQuestion",
+                        "caption": ""
+                    }
+                ],
+                "buttons": [
+                    {
+                        "caption": "Replace",
+                        "onClick": ""
+                    }
+                ]
+            }
         },
         {
             "name": "EchoPopup",

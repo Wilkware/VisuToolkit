@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Visu Tile - template "List": messages with browser filter, search, counter, empty state and footer.
 //
-// How the content script works:
+// How the tile script works:
 // - It builds the content of the tile and sends it with WWXVT_SetContent (only changes reach the tile).
 // - Clicks in the tile start it with $_IPS['KEY'] and $_IPS['ARGS'] (JSON of the checked arguments).
 //   Every key must be entered in the tile instance (list "Keys", section "Clicks").
@@ -81,6 +81,7 @@ $html .= '<div class="wwx-note wwx-hide" data-filter-none="msg">Keine Meldungen<
 WWXVT_SetContent($tile, $html);
 
 // ---------- Next steps ----------
+// Refresh: so that the tile stays up to date by itself, add a timer to this script (or an event "on change" per variable)
 // Building blocks with examples (chapter 4): https://github.com/Wilkware/WwxTileVisu/blob/main/docs/de/DESIGN.md
 // All building blocks to try out:            https://github.com/Wilkware/WwxTileVisu/archive/refs/heads/main.zip
 //                                            (unpack and open examples/demo.html in the browser)

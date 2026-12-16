@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Visu Tile - template "Controls": selection, switch, stepper and slider that switch your variables.
 //
-// How the content script works:
+// How the tile script works:
 // - It builds the content of the tile and sends it with WWXVT_SetContent (only changes reach the tile).
 // - Clicks in the tile start it with $_IPS['KEY'] and $_IPS['ARGS'] (JSON of the checked arguments).
 //   Every key must be entered in the tile instance (list "Keys", section "Clicks").
@@ -38,8 +38,8 @@ if (isset($_IPS['KEY'])) {
                     continue;
                 }
                 $value = ($name === 'power') ? ($value === '1') : (int) $value;
-                if ($variables[$name]['id'] > 0) {
-                    RequestAction($variables[$name]['id'], $value);
+                if (($variables[$name]['id'] > 0) && !RequestAction($variables[$name]['id'], $value)) {
+                    continue; // not switched: show the value of the variable
                 }
                 $clicked[$name] = $value;
             }
@@ -48,13 +48,10 @@ if (isset($_IPS['KEY'])) {
 }
 
 // ---------- 2. Read values ----------
+// A clicked value counts at once, the device may need a moment to report it
 $value = [];
 foreach ($variables as $name => $variable) {
-    if ($variable['id'] > 0) {
-        $value[$name] = GetValue($variable['id']);
-    } else {
-        $value[$name] = $clicked[$name] ?? $variable['default'];
-    }
+    $value[$name] = $clicked[$name] ?? (($variable['id'] > 0) ? GetValue($variable['id']) : $variable['default']);
 }
 
 // ---------- 3. Build the content ----------
@@ -97,6 +94,7 @@ $html .= '</div>';
 WWXVT_SetContent($tile, $html);
 
 // ---------- Next steps ----------
+// Refresh: so that the tile shows changes by itself, add an event "on change" per variable to this script, or a timer
 // Building blocks with examples (chapter 4): https://github.com/Wilkware/WwxTileVisu/blob/main/docs/de/DESIGN.md
 // All building blocks to try out:            https://github.com/Wilkware/WwxTileVisu/archive/refs/heads/main.zip
 //                                            (unpack and open examples/demo.html in the browser)

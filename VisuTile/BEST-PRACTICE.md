@@ -129,7 +129,7 @@ init();
 * Fehler mit eigener Meldung: `throw new Exception('…')` → Fehlerfarbe und Tooltip am Knopf, auf Touch-Geräten (iPhone, Tablet) zeigt wwx.js die Meldung zusätzlich einige Sekunden als Hinweis am Element. Eine eigene Anzeige ist dafür nicht nötig. Für Fehler ohne Klick (z. B. Gerät nicht erreichbar beim Neuzeichnen) eine Zeile mit `wwx-alert` im Inhalt zeigen.
 * Ein Parameter in `data-args`, der für den Schlüssel nicht im Formular steht (auch ein Tippfehler wie `filtr=1`), weist den Klick mit „Unbekannter Parameter“ ab.
 * Destruktives (Zurücksetzen, Löschen) per zweitem Tippen oder Rückfrage absichern.
-* Sperrzeit (Standard 30 s): gilt nur für Klicks **ohne** Argumente, also typischerweise den Aktualisieren-Knopf ↻. Für teure Aktualisierungen (Abruf aus dem Internet) einige Sekunden lassen, sonst 0. Aktionen mit Argumenten werden nie gesperrt.
+* „Inhalt aktualisieren höchstens alle … Sekunden“ (Standard 30): gilt nur für Klicks **ohne** Argumente, also typischerweise den Aktualisieren-Knopf ↻. Für teure Aktualisierungen (Abruf aus dem Internet) einige Sekunden lassen, sonst 0. Ein Klick dazwischen zeigt „Gerade erst aktualisiert“. Aktionen mit Argumenten werden nie gesperrt.
 
 ### 6. Webhooks
 

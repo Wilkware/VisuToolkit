@@ -18,6 +18,7 @@ Folgende Module beinhaltet diese Bibliothek:
 
 ## 📜 Historie
 
+- 20261216: Kachelskript aus Vorlage ersetzen, Sperre je Kachel statt je Skript, Hinweis bei zu frühem Aktualisieren, Hinweise auf Ereignis und Timer, einheitliche Beschriftungen
 - 20261213: Vorlagen nach Thema, letzter Aufruf von SetContent, unbekannte Parameter, Schieberegler-Fix, WwxTileVisu v1.17 mitgeliefert, Sprache der Kachel
 - 20261212: Initialversion
 
